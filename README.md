@@ -19,11 +19,11 @@
 - **Zero Dependencies** - Built entirely on native fetch API
 - **TypeScript First** - Full type safety with excellent DX
 - **Interceptors** - Request/response interceptors like axios
-- **Automatic Retry** - Configurable retry with exponential backoff
+- **Automatic Retry** - Idempotent methods only by default, exponential backoff, optional jitter, `Retry-After` support
 - **Request Cancellation** - Cancel tokens and AbortController support
 - **Progress Tracking** - Upload and download progress callbacks
 - **React Hooks** - Built-in useQuery, useMutation, useInfiniteQuery
-- **Tiny Bundle** - < 4KB core, < 6KB with React adapter (gzipped)
+- **Small Bundle** - about 6 KB core, about 7 KB with the React adapter (minified + gzipped)
 
 ## Installation
 
@@ -60,9 +60,9 @@ const api = createClient({
   headers: {
     'Authorization': 'Bearer token',
   },
-  timeout: 10000,
+  timeout: 10000, // per attempt
   retry: {
-    limit: 3,
+    limit: 3, // up to 3 retries (4 attempts in total)
     delay: 1000,
     backoff: 'exponential',
   },
@@ -72,12 +72,9 @@ const api = createClient({
 ## Interceptors
 
 ```typescript
-// Request interceptor
+// Request interceptor (config.headers is a Headers instance)
 api.interceptors.request.use((config) => {
-  config.headers = {
-    ...config.headers,
-    'X-Request-Id': crypto.randomUUID(),
-  }
+  config.headers.set('X-Request-Id', crypto.randomUUID())
   return config
 })
 
@@ -92,6 +89,8 @@ api.interceptors.response.use(
   }
 )
 ```
+
+Request interceptors run in the order they were added; response interceptors run in reverse order. An error interceptor can recover by returning a `Response`, or replace the error by throwing: the caller receives the new error (as a `RequestError` whose `cause` is what you threw, with the original `status` and `response`).
 
 ## React Integration
 
@@ -157,7 +156,8 @@ Fetch paginated data with infinite scroll.
 
 ```tsx
 const { data, hasNextPage, fetchNextPage } = useInfiniteQuery<Page>(
-  (cursor) => `/items?cursor=${cursor}`,
+  // The first page is requested with an undefined cursor
+  (cursor) => (cursor === undefined ? '/items' : `/items?cursor=${cursor}`),
   { getNextPageParam: (page) => page.nextCursor }
 )
 ```
@@ -180,25 +180,36 @@ try {
 ## Request Cancellation
 
 ```typescript
-import { CancelToken } from '@oxog/requestkit'
+import { CancelToken, isCancelError } from '@oxog/requestkit'
 
 const source = CancelToken.source()
 
-api.get('/data', { cancelToken: source.token })
+api.get('/data', { cancelToken: source.token }).catch((error) => {
+  if (isCancelError(error)) console.log(error.message) // 'Operation canceled'
+})
 
 // Cancel the request
 source.cancel('Operation canceled')
+
+// A native AbortSignal works too, together with `timeout`
+const controller = new AbortController()
+api.get('/data', { signal: controller.signal, timeout: 5000 }).catch(console.error)
+controller.abort()
 ```
+
+Caller cancellation rejects with `code: 'ERR_CANCELED'` (also while waiting between retries); a timeout rejects with `code: 'ERR_TIMEOUT'`. The timeout applies to each attempt, covers reading the response body (except for `responseType: 'stream'` and `'raw'`), and its timer is cleared as soon as the attempt settles.
 
 ## Progress Tracking
 
 ```typescript
-await api.post('/upload', formData, {
+await api.post('/upload', 'large text body', {
   onUploadProgress: (progress) => {
     console.log(`${progress.percent}% uploaded`)
   },
 })
 ```
+
+Upload progress streams string, `Blob`, `ArrayBuffer` and typed-array bodies, which requires a runtime that supports streaming request bodies (Node.js 18+, Chromium-based browsers over HTTP/2; Firefox and Safari do not support them). `FormData` and `URLSearchParams` bodies are sent as-is and report a single 100% event.
 
 ## API Reference
 
@@ -209,8 +220,9 @@ Creates a new HTTP client instance.
 | Option | Type | Description |
 |--------|------|-------------|
 | `baseURL` | `string` | Base URL for all requests |
+| `allowAbsoluteUrls` | `boolean` | Allow absolute/protocol-relative request URLs to bypass `baseURL` (default `true`) |
 | `headers` | `Record<string, string>` | Default headers |
-| `timeout` | `number` | Request timeout in ms |
+| `timeout` | `number` | Timeout per attempt in ms (`0` = none) |
 | `retry` | `RetryConfig` | Retry configuration |
 | `transport` | `RequestTransport` | Execute the prepared request with a custom transport |
 | `redirect` | `RequestRedirect` | Redirect mode |
@@ -251,11 +263,23 @@ api.options<T>(url, options?)
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `limit` | `number` | - | Max retry attempts |
-| `delay` | `number` | - | Initial delay in ms |
-| `backoff` | `'linear' \| 'exponential'` | `'exponential'` | Backoff strategy |
-| `retryOn` | `number[]` | `[408, 429, 500, 502, 503, 504]` | Status codes to retry |
-| `maxDelay` | `number` | - | Maximum delay cap |
+| `limit` | `number` | `0` | Number of retries after the first attempt (`retry: 3` is shorthand for `{ limit: 3 }`) |
+| `delay` | `number` | `1000` | Initial delay in ms |
+| `backoff` | `'linear' \| 'exponential'` | `'exponential'` | `linear`: delay × n, `exponential`: delay × 2^(n-1) |
+| `jitter` | `boolean` | `false` | Randomize each delay between 0 and the computed value |
+| `maxDelay` | `number` | `30000` | Maximum delay, also caps a server's `Retry-After` |
+| `methods` | `HttpMethod[]` | `['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']` | Methods that may be retried (POST and PATCH are not, by default) |
+| `statusCodes` / `retryOn` | `number[]` | `[408, 429, 500, 502, 503, 504]` | Status codes to retry |
+| `retryCondition` | `(error) => boolean` | - | Extra check before each retry |
+| `onRetry` | `(attempt, error, config) => void` | - | Called before each retry |
+
+Network errors and timeouts are retried for the allowed methods; other 4xx responses, cancellations and interceptor errors are not. A `Retry-After` header (seconds or HTTP date) replaces the computed delay. A request whose body is a `ReadableStream` is never retried, because the stream cannot be sent twice.
+
+## Security notes
+
+- **Absolute URLs**: a request URL such as `https://other.example/x` or `//other.example/x` bypasses `baseURL` and still carries the client's default headers (for example `Authorization`). If paths can come from user input, create the client with `allowAbsoluteUrls: false`; such requests then reject with `ERR_BAD_REQUEST` before anything is sent.
+- **Redirects** are followed by the runtime's `fetch`. Per the Fetch standard, Node.js 18+ (undici) drops `Authorization` and `Cookie` when a redirect leaves the original origin; use `redirect: 'manual'` to handle redirects yourself.
+- **Errors**: `error.config`, `error.request` and `error.response` stay available but are non-enumerable, so logging (`console.log(error)`) or `JSON.stringify(error)` does not print request headers.
 
 ## Browser Support
 

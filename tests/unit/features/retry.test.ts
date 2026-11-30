@@ -75,12 +75,24 @@ describe('Retry Utilities', () => {
   })
 
   describe('shouldRetry', () => {
-    it('should return false if attempt exceeds limit', () => {
+    it('allows exactly `limit` retries', () => {
       const config = { ...DEFAULT_RETRY_CONFIG, limit: 3 }
       const error = createError('Test', mockConfig, 'ERR_NETWORK')
 
-      expect(shouldRetry(error, 3, config, 'GET')).toBe(false)
+      // attempt = failed attempts so far
+      expect(shouldRetry(error, 3, config, 'GET')).toBe(true)
       expect(shouldRetry(error, 4, config, 'GET')).toBe(false)
+    })
+
+    it('does not retry configuration or interceptor errors without a response', () => {
+      const config = { ...DEFAULT_RETRY_CONFIG, limit: 3 }
+      expect(shouldRetry(createError('bad', mockConfig, 'ERR_BAD_REQUEST'), 1, config, 'GET')).toBe(false)
+      expect(shouldRetry(createError('slow', mockConfig, 'ERR_TIMEOUT'), 1, config, 'GET')).toBe(true)
+    })
+
+    it('matches lower-case methods', () => {
+      const config = normalizeRetryConfig({ limit: 1, methods: ['get' as 'GET'] })
+      expect(shouldRetry(createError('x', mockConfig, 'ERR_NETWORK'), 1, config, 'GET')).toBe(true)
     })
 
     it('should return false for cancel errors', () => {
@@ -91,7 +103,7 @@ describe('Retry Utilities', () => {
     })
 
     it('should return false for non-retryable methods', () => {
-      const config = { ...DEFAULT_RETRY_CONFIG, limit: 3, methods: ['GET'] }
+      const config = { ...DEFAULT_RETRY_CONFIG, limit: 3, methods: ['GET' as const] }
       const error = createError('Test', mockConfig, 'ERR_NETWORK')
 
       expect(shouldRetry(error, 1, config, 'POST')).toBe(false)
@@ -118,6 +130,29 @@ describe('Retry Utilities', () => {
       error.status = 500
 
       expect(shouldRetry(error, 1, config, 'GET')).toBe(true)
+    })
+  })
+
+  describe('jitter and retryOn', () => {
+    it('keeps jittered delays between 0 and the computed backoff', () => {
+      const config = { ...DEFAULT_RETRY_CONFIG, limit: 5, delay: 1000, jitter: true }
+      for (let i = 0; i < 50; i++) {
+        const value = calculateDelay(3, config)
+        expect(value).toBeGreaterThanOrEqual(0)
+        expect(value).toBeLessThanOrEqual(4000)
+      }
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      expect(calculateDelay(3, config)).toBe(2000)
+      random.mockRestore()
+    })
+
+    it('uses retryOn when statusCodes is not given', () => {
+      expect(normalizeRetryConfig({ limit: 1, retryOn: [418] }).statusCodes).toEqual([418])
+      expect(normalizeRetryConfig({ limit: 1, retryOn: [418], statusCodes: [500] }).statusCodes).toEqual([500])
+    })
+
+    it('ignores explicit undefined values', () => {
+      expect(normalizeRetryConfig({ limit: 1, delay: undefined }).delay).toBe(1000)
     })
   })
 
@@ -256,10 +291,18 @@ describe('Retry Utilities', () => {
       expect(getRetryAfterDelay(response)).toBeUndefined()
     })
 
-    it('should return undefined for past date', () => {
+    it('should return 0 (retry now) for a past date', () => {
       const pastDate = new Date(Date.now() - 60000)
       const response = new Response(null, {
         headers: { 'Retry-After': pastDate.toUTCString() },
+      })
+
+      expect(getRetryAfterDelay(response)).toBe(0)
+    })
+
+    it('should not read a leading number out of a malformed value', () => {
+      const response = new Response(null, {
+        headers: { 'Retry-After': '12abc' },
       })
 
       expect(getRetryAfterDelay(response)).toBeUndefined()

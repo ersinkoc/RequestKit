@@ -640,11 +640,10 @@ describe('Client Integration', () => {
 
       const client = createClient({ timeout: 5000 })
 
-      try {
-        await client.get('https://api.example.com/test')
-      } catch (error) {
-        expect((error as Error).message).toContain('timeout')
-      }
+      await expect(client.get('https://api.example.com/test')).rejects.toMatchObject({
+        code: 'ERR_TIMEOUT',
+        message: 'Request timeout after 5000ms',
+      })
     })
   })
 

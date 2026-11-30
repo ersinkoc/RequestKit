@@ -4,7 +4,7 @@
 
 import type { InternalRequestConfig, RequestError } from '../types.js'
 import type { InterceptorManagerImpl } from './manager.js'
-import { isRequestError } from '../core/error.js'
+import { isRequestError, createError } from '../core/error.js'
 
 /**
  * Apply request interceptors in order
@@ -65,10 +65,5 @@ function createInterceptorError(
 ): RequestError {
   const message = error instanceof Error ? error.message : 'Request interceptor error'
 
-  return {
-    name: 'RequestError',
-    message,
-    config,
-    code: 'ERR_BAD_REQUEST',
-  } as RequestError
+  return createError(message, config, 'ERR_BAD_REQUEST', undefined, undefined, undefined, error)
 }

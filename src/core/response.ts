@@ -9,7 +9,6 @@ import type {
   TransformFn,
 } from '../types.js'
 import { isFunction, isArray } from '../utils/is.js'
-import { isJSONContentType } from '../serializers/headers.js'
 
 /**
  * Parse response based on response type
@@ -37,9 +36,6 @@ export async function parseResponse<T>(
 
     case 'json':
     default: {
-      // Check content type to decide parsing strategy
-      const contentType = response.headers.get('content-type')
-
       // If content-length is 0 or status is 204, return undefined
       const contentLength = response.headers.get('content-length')
       if (
@@ -50,24 +46,13 @@ export async function parseResponse<T>(
         return undefined as T
       }
 
-      // Try to parse as JSON
-      if (isJSONContentType(contentType)) {
-        // Clone response before parsing to allow fallback to text
-        const cloned = response.clone()
-        try {
-          return (await response.json()) as T
-        } catch {
-          // If JSON parsing fails, return text from cloned response
-          return (await cloned.text()) as T
-        }
-      }
-
-      // For non-JSON content types, try JSON first, fall back to text
+      // Read once; an empty body (chunked, HEAD, ...) yields undefined
       const text = await response.text()
       if (!text) {
         return undefined as T
       }
 
+      // Parse as JSON (declared or not) and fall back to the raw text
       try {
         return JSON.parse(text) as T
       } catch {

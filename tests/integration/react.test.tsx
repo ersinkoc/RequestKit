@@ -318,6 +318,26 @@ describe('React Integration', () => {
       expect(onSuccess).toHaveBeenCalledWith({ id: 1 }, { name: 'Test' })
     })
 
+    it('useQuery does not fire a scheduled retry after unmount', async () => {
+      mockFetch.mockImplementation(async () => new Response('Error', { status: 500 }))
+
+      const wrapper = createWrapper()
+      const { unmount } = renderHook(
+        () => useQuery('/test', { retry: 1 }),
+        { wrapper }
+      )
+
+      await waitFor(() => {
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+      })
+      // Let the failure settle and the 1s retry get scheduled, then unmount.
+      await new Promise(resolve => setTimeout(resolve, 50))
+      unmount()
+      await new Promise(resolve => setTimeout(resolve, 1200))
+
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
     it('should call onError callback', async () => {
       mockFetch.mockResolvedValueOnce(
         new Response('Error', { status: 500 })

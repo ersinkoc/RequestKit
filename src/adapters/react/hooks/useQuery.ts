@@ -76,6 +76,14 @@ export function useQuery<T = unknown>(
   const abortControllerRef = useRef<AbortController | null>(null)
   const mountedRef = useRef(true)
   const retryCountRef = useRef(0)
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearRetryTimer = () => {
+    if (retryTimerRef.current !== null) {
+      clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
+  }
 
   // Resolve URL
   const resolvedUrl = useMemo(() => {
@@ -99,14 +107,18 @@ export function useQuery<T = unknown>(
     return () => {
       mountedRef.current = false
       abortControllerRef.current?.abort()
+      clearRetryTimer()
     }
   }, [])
 
   const fetchData = useCallback(
     async (isRefetch = false): Promise<void> => {
-      if (!resolvedUrl) {
+      if (!resolvedUrl || !mountedRef.current) {
         return
       }
+
+      // A new fetch replaces any pending retry
+      clearRetryTimer()
 
       // Abort previous request
       abortControllerRef.current?.abort()
@@ -153,7 +165,10 @@ export function useQuery<T = unknown>(
           retryCountRef.current++
           // Exponential backoff
           const delay = Math.min(1000 * Math.pow(2, retryCountRef.current - 1), 30000)
-          setTimeout(() => fetchData(isRefetch), delay)
+          retryTimerRef.current = setTimeout(() => {
+            retryTimerRef.current = null
+            void fetchData(isRefetch)
+          }, delay)
           return
         }
 

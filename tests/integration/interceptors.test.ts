@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createClient } from '../../src/core/client'
+import type { RequestResponse } from '../../src/types'
 import { mockFetch } from '../setup'
 
 describe('Interceptors Integration', () => {
@@ -126,7 +127,7 @@ describe('Interceptors Integration', () => {
         })
       })
 
-      const data = await client.get('https://api.example.com/test', { raw: true })
+      const data = await client.get<RequestResponse>('https://api.example.com/test', { raw: true })
       expect(data.headers.get('X-Intercepted')).toBe('true')
     })
 

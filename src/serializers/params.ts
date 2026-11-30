@@ -172,8 +172,9 @@ export function parseParams(query: string): Record<string, unknown> {
  * Create a params serializer with custom options
  */
 export function createParamsSerializer(options: SerializeOptions = {}): ParamsSerializer {
+  // Report the format the encoder actually uses (serializeParams defaults to 'repeat')
   return {
-    arrayFormat: options.arrayFormat ?? 'brackets',
+    arrayFormat: options.arrayFormat ?? 'repeat',
     encode: (params: Record<string, unknown>) => serializeParams(params, options),
   }
 }

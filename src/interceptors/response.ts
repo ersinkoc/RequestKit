@@ -95,9 +95,10 @@ export async function applyErrorInterceptors(
         // but we still need to propagate if no Response is returned
       } catch (rejectedError) {
         // Update error and continue to next handler
+        // Keep the original response so status/data stay available
         error = isRequestError(rejectedError)
           ? rejectedError
-          : createInterceptorError(rejectedError, config)
+          : createInterceptorError(rejectedError, config, error.response)
       }
     }
   }
@@ -121,6 +122,8 @@ function createInterceptorError(
     config,
     response ? (response.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST') : 'ERR_BAD_REQUEST',
     undefined,
-    response
+    response,
+    undefined,
+    error
   )
 }

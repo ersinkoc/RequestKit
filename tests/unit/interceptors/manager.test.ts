@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import type { InterceptorHandler } from '../../../src/types'
 import {
   InterceptorManagerImpl,
   createInterceptorManager,
@@ -57,7 +58,7 @@ describe('Interceptor Manager', () => {
       manager.use(fn1)
       manager.use(fn2)
 
-      const handlers: Array<{ fulfilled?: (v: number) => number }> = []
+      const handlers: Array<InterceptorHandler<number>> = []
       manager.forEach((handler) => handlers.push(handler))
 
       expect(handlers).toHaveLength(2)

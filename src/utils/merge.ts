@@ -4,6 +4,13 @@
 
 import { isPlainObject, isArray } from './is.js'
 
+/** Keys that would let input rewrite an object's prototype chain */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function isSafeKey(key: string): boolean {
+  return !UNSAFE_KEYS.has(key)
+}
+
 /**
  * Deep merge multiple objects
  * Later sources override earlier ones
@@ -19,7 +26,7 @@ export function deepMerge<T>(
       continue
     }
 
-    for (const key of Object.keys(source)) {
+    for (const key of Object.keys(source).filter(isSafeKey)) {
       const sourceValue = (source as Record<string, unknown>)[key]
       const targetValue = result[key]
 
@@ -53,7 +60,7 @@ export function shallowMerge<T extends Record<string, unknown>>(
       continue
     }
 
-    for (const key of Object.keys(source)) {
+    for (const key of Object.keys(source).filter(isSafeKey)) {
       const value = source[key]
       if (value !== undefined) {
         result[key] = value
@@ -101,7 +108,7 @@ export function deepClone<T>(value: T): T {
 
   if (isPlainObject(value)) {
     const result: Record<string, unknown> = {}
-    for (const key of Object.keys(value)) {
+    for (const key of Object.keys(value).filter(isSafeKey)) {
       result[key] = deepClone((value as Record<string, unknown>)[key])
     }
     return result as T

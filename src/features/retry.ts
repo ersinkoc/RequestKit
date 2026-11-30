@@ -3,19 +3,23 @@
  */
 
 import type { RetryConfig, HttpMethod, InternalRequestConfig, RequestError } from '../types.js'
-import { delay } from '../utils/delay.js'
-import { isCancelError } from '../core/error.js'
+import { abortableDelay } from '../utils/delay.js'
+import { isCancelError, createCancelError } from '../core/error.js'
+
+/** Normalized retry configuration used internally */
+export type NormalizedRetryConfig = Required<Omit<RetryConfig, 'retryOn'>>
 
 /**
  * Default retry configuration
  */
-export const DEFAULT_RETRY_CONFIG: Required<RetryConfig> = {
+export const DEFAULT_RETRY_CONFIG: NormalizedRetryConfig = {
   limit: 0,
   methods: ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'],
   statusCodes: [408, 429, 500, 502, 503, 504],
   delay: 1000,
   backoff: 'exponential',
   maxDelay: 30000,
+  jitter: false,
   retryCondition: () => true,
   onRetry: () => {},
 }
@@ -26,7 +30,7 @@ export const DEFAULT_RETRY_CONFIG: Required<RetryConfig> = {
  */
 export function normalizeRetryConfig(
   config: number | RetryConfig | undefined
-): Required<RetryConfig> {
+): NormalizedRetryConfig {
   if (config === undefined || config === 0) {
     return { ...DEFAULT_RETRY_CONFIG, limit: 0 }
   }
@@ -35,12 +39,19 @@ export function normalizeRetryConfig(
     return { ...DEFAULT_RETRY_CONFIG, limit: config }
   }
 
-  return {
-    ...DEFAULT_RETRY_CONFIG,
-    ...config,
-    methods: config.methods ?? DEFAULT_RETRY_CONFIG.methods,
-    statusCodes: config.statusCodes ?? DEFAULT_RETRY_CONFIG.statusCodes,
+  const { retryOn, ...rest } = config
+  const normalized: NormalizedRetryConfig = { ...DEFAULT_RETRY_CONFIG }
+  for (const [key, value] of Object.entries(rest)) {
+    if (value !== undefined) {
+      (normalized as unknown as Record<string, unknown>)[key] = value
+    }
   }
+  normalized.methods = (config.methods ?? DEFAULT_RETRY_CONFIG.methods).map(
+    method => method.toUpperCase() as HttpMethod
+  )
+  // `retryOn` is the documented alias of `statusCodes`.
+  normalized.statusCodes = config.statusCodes ?? retryOn ?? DEFAULT_RETRY_CONFIG.statusCodes
+  return normalized
 }
 
 /**
@@ -48,7 +59,7 @@ export function normalizeRetryConfig(
  */
 export function calculateDelay(
   attempt: number,
-  config: Required<RetryConfig>
+  config: Pick<NormalizedRetryConfig, 'delay' | 'backoff' | 'maxDelay'> & { jitter?: boolean }
 ): number {
   const { delay: baseDelay, backoff, maxDelay } = config
 
@@ -63,7 +74,10 @@ export function calculateDelay(
   }
 
   // Apply max delay cap
-  return Math.min(calculatedDelay, maxDelay)
+  const capped = Math.min(calculatedDelay, maxDelay)
+
+  // Full jitter: a random delay between 0 and the computed backoff
+  return config.jitter ? Math.round(Math.random() * capped) : capped
 }
 
 /**
@@ -72,11 +86,12 @@ export function calculateDelay(
 export function shouldRetry(
   error: RequestError,
   attempt: number,
-  config: Required<RetryConfig>,
+  config: NormalizedRetryConfig,
   method: HttpMethod
 ): boolean {
-  // Check if we've exceeded the limit
-  if (attempt >= config.limit) {
+  // `attempt` is the number of failed attempts so far; `limit` is the
+  // number of retries, so a request runs at most `limit + 1` times.
+  if (attempt > config.limit) {
     return false
   }
 
@@ -86,7 +101,7 @@ export function shouldRetry(
   }
 
   // Check if method is retryable
-  if (!config.methods.includes(method)) {
+  if (!config.methods.includes(method.toUpperCase() as HttpMethod)) {
     return false
   }
 
@@ -95,6 +110,10 @@ export function shouldRetry(
     if (!config.statusCodes.includes(error.status)) {
       return false
     }
+  } else if (error.code !== undefined && error.code !== 'ERR_NETWORK' && error.code !== 'ERR_TIMEOUT') {
+    // Errors without a response are only retried when the transport failed
+    // or timed out, not for configuration or interceptor errors.
+    return false
   }
 
   // Apply custom retry condition
@@ -105,13 +124,21 @@ export function shouldRetry(
   return true
 }
 
+export interface RetryOptions {
+  /** Caller signal; aborting it stops the backoff wait immediately */
+  signal?: AbortSignal
+  /** Return false when the request cannot be sent again (e.g. stream body) */
+  canRetry?: () => boolean
+}
+
 /**
  * Execute a function with retry logic
  */
 export async function withRetry<T>(
   fn: () => Promise<T>,
   retryConfig: number | RetryConfig | undefined,
-  requestConfig: InternalRequestConfig
+  requestConfig: InternalRequestConfig,
+  options: RetryOptions = {}
 ): Promise<T> {
   const config = normalizeRetryConfig(retryConfig)
 
@@ -120,41 +147,43 @@ export async function withRetry<T>(
     return fn()
   }
 
-  let lastError: RequestError | undefined
+  const signal = options.signal ?? requestConfig.signal
   let attempt = 0
 
-  while (attempt <= config.limit) {
+  for (;;) {
     try {
       return await fn()
     } catch (error) {
       const requestError = error as RequestError
-      lastError = requestError
 
       attempt++
 
       // Check if we should retry
-      if (!shouldRetry(requestError, attempt, config, requestConfig.method)) {
+      if (
+        signal?.aborted ||
+        !shouldRetry(requestError, attempt, config, requestConfig.method) ||
+        (options.canRetry && !options.canRetry())
+      ) {
         throw requestError
       }
 
-      // Calculate delay
-      const retryDelay = calculateDelay(attempt, config)
+      // Honor Retry-After (seconds or HTTP date), capped by maxDelay
+      const retryAfter = requestError.response ? getRetryAfterDelay(requestError.response) : undefined
+      const retryDelay = retryAfter !== undefined
+        ? Math.min(retryAfter, config.maxDelay)
+        : calculateDelay(attempt, config)
 
       // Call onRetry callback
       config.onRetry(attempt, requestError, requestConfig)
 
-      // Wait before retrying
-      await delay(retryDelay)
-
-      // Check if request was aborted during delay
-      if (requestConfig.signal?.aborted) {
-        throw requestError
+      // Wait before retrying; an abort ends the wait immediately
+      try {
+        await abortableDelay(retryDelay, signal)
+      } catch (reason) {
+        throw createCancelError(reason, requestConfig)
       }
     }
   }
-
-  // This shouldn't happen, but TypeScript needs it
-  throw lastError ?? new Error('Retry failed')
 }
 
 /**
@@ -167,17 +196,18 @@ export function getRetryAfterDelay(response: Response): number | undefined {
     return undefined
   }
 
-  // Check if it's a number (seconds)
-  const seconds = parseInt(retryAfter, 10)
-  if (!isNaN(seconds)) {
-    return seconds * 1000 // Convert to milliseconds
+  const value = retryAfter.trim()
+
+  // delay-seconds (RFC 9110: 1*DIGIT)
+  if (/^\d+$/.test(value)) {
+    return Number(value) * 1000 // Convert to milliseconds
   }
 
-  // Check if it's a date
-  const date = new Date(retryAfter)
-  if (!isNaN(date.getTime())) {
-    const delay = date.getTime() - Date.now()
-    return delay > 0 ? delay : undefined
+  // HTTP-date
+  const date = Date.parse(value)
+  if (!isNaN(date)) {
+    const delay = date - Date.now()
+    return delay > 0 ? delay : 0
   }
 
   return undefined

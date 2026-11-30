@@ -6,6 +6,9 @@ const nodeController = transferableAbortController()
 vi.stubGlobal('AbortController', nodeController.constructor)
 vi.stubGlobal('AbortSignal', nodeController.signal.constructor)
 
+// Keep the runtime's fetch so integration tests can talk to a local server.
+const nativeFetch: typeof fetch = globalThis.fetch.bind(globalThis)
+
 // Mock global fetch
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch
@@ -21,4 +24,4 @@ afterEach(() => {
 })
 
 // Export for use in tests
-export { mockFetch }
+export { mockFetch, nativeFetch }

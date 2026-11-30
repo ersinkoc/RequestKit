@@ -10,6 +10,7 @@ import type {
   InternalRequestConfig,
   RequestResponse,
   CancelableRequest,
+  RequestError,
 } from '../types.js'
 import { deepMerge, deepClone } from '../utils/merge.js'
 import { createInterceptorManager, type InterceptorManagerImpl } from '../interceptors/manager.js'
@@ -17,12 +18,19 @@ import { applyRequestInterceptors } from '../interceptors/request.js'
 import { applyResponseInterceptors, applyErrorInterceptors } from '../interceptors/response.js'
 import { mergeConfig, prepareRequest, executeFetch, DEFAULT_CONFIG } from './request.js'
 import { processResponse, isSuccessStatus } from './response.js'
-import { createNetworkError, createResponseError, isRequestError } from './error.js'
-import { applyTimeout, combineSignals, isTimeoutAbortError } from '../features/timeout.js'
+import {
+  createCancelError,
+  createError,
+  createNetworkError,
+  createResponseError,
+  isRequestError,
+} from './error.js'
+import { isTimeoutAbortError, linkSignals } from '../features/timeout.js'
 import { withRetry } from '../features/retry.js'
 import { trackDownloadProgress } from '../features/progress.js'
-import { makeCancelable } from '../features/cancel.js'
-import { isPlainObject } from '../utils/is.js'
+import { cancelTokenToAbortController, makeCancelable } from '../features/cancel.js'
+import { isHeaders, isPlainObject, isStream } from '../utils/is.js'
+import { mergeHeaders, normalizeHeaders } from '../serializers/headers.js'
 
 /**
  * Create a new RequestKit client
@@ -67,130 +75,134 @@ export function createClient(config: ClientConfig = {}): RequestClient {
     }
 
     // Apply request interceptors
-    internalConfig = await applyRequestInterceptors(
-      internalConfig,
-      requestInterceptors as InterceptorManagerImpl<InternalRequestConfig>
-    )
+    try {
+      internalConfig = await applyRequestInterceptors(
+        internalConfig,
+        requestInterceptors as InterceptorManagerImpl<InternalRequestConfig>
+      )
+    } catch (error) {
+      defaults.onError?.(error as RequestError)
+      throw error
+    }
 
-    // Handle cancelable option
+    // Interceptors may assign a plain object instead of a Headers instance
+    if (!isHeaders(internalConfig.headers)) {
+      internalConfig.headers = normalizeHeaders(internalConfig.headers as HeadersInit | undefined)
+    }
+
+    // Caller-side cancellation: user signal, `cancelable` handle, cancel token
     const cancelable = mergedOptions.cancelable
-    let abortController: AbortController | undefined
+    const abortController = cancelable ? new AbortController() : undefined
+    const tokenController = internalConfig.cancelToken
+      ? cancelTokenToAbortController(internalConfig.cancelToken)
+      : undefined
+    const caller = linkSignals(internalConfig.signal, abortController?.signal, tokenController?.signal)
+    const callerSignal = caller.signal
+    internalConfig.signal = callerSignal
 
-    if (cancelable) {
-      abortController = new AbortController()
-      internalConfig.signal = combineSignals(internalConfig.signal, abortController.signal)
-    }
-
-    // Apply timeout
-    const originalSignal = internalConfig.signal
     const timeout = internalConfig.timeout
-    if (timeout && timeout > 0) {
-      internalConfig.signal = applyTimeout(timeout, originalSignal)
-    }
+    // Streaming results are read after the request settles, so the caller's
+    // signal must stay linked to the body for those response types.
+    const responseType = internalConfig.responseType
+    const keepLinked = responseType === 'stream' || responseType === 'raw'
 
-    // Create the fetch execution function
+    // Run one attempt; each attempt gets its own timeout
     const executeRequest = async (): Promise<T | RequestResponse<T>> => {
       let fetchRequest: Request | undefined
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let timeoutController: AbortController | undefined
+
+      if (timeout && timeout > 0) {
+        const controller = new AbortController()
+        timeoutController = controller
+        timer = setTimeout(() => {
+          controller.abort(new DOMException(`Request timeout after ${timeout}ms`, 'TimeoutError'))
+        }, timeout)
+      }
+      const attemptSignal = linkSignals(callerSignal, timeoutController?.signal)
+      const attemptConfig: InternalRequestConfig = { ...internalConfig, signal: attemptSignal.signal }
 
       try {
-        // Prepare request
-        fetchRequest = prepareRequest(internalConfig)
-
-        let response = await executeFetch(fetchRequest, internalConfig.transport)
-
-        // Handle download progress
-        if (internalConfig.onDownloadProgress) {
-          response = trackDownloadProgress(response, internalConfig.onDownloadProgress)
-        }
-
-        // Apply onResponse hook from config
-        if (defaults.onResponse) {
-          const result = defaults.onResponse(response)
-          response = result instanceof Promise ? await result : result
-        }
-
-        // Apply response interceptors
-        response = await applyResponseInterceptors(
-          response,
-          responseInterceptors as InterceptorManagerImpl<Response>,
-          internalConfig
-        )
-
-        // Validate status
-        const validateStatus = internalConfig.validateStatus ?? DEFAULT_CONFIG.validateStatus
-        if (!isSuccessStatus(response.status, validateStatus)) {
-          const error = await createResponseError(response, internalConfig, fetchRequest)
-
-          // Apply onError hook
-          if (defaults.onError) {
-            defaults.onError(error)
-          }
-
-          throw error
-        }
-
-        // Process response
-        return processResponse<T>(response, internalConfig, fetchRequest)
-
-      } catch (error) {
-        // Handle network/abort errors
-        if (!isRequestError(error)) {
-          const networkError = createNetworkError(
-            error as Error,
-            internalConfig,
-            fetchRequest
-          )
-
-          // Apply onError hook
-          if (defaults.onError) {
-            defaults.onError(networkError)
-          }
-
-          // Check for timeout
-          if (isTimeoutAbortError(error as Error)) {
-            networkError.code = 'ERR_TIMEOUT'
-            networkError.message = `Request timeout after ${timeout}ms`
-          }
-
-          // Try to recover with error interceptors
-          try {
-            const recovered = await applyErrorInterceptors(
-              networkError,
-              responseInterceptors as InterceptorManagerImpl<Response>,
-              internalConfig
-            )
-            return processResponse<T>(recovered, internalConfig, fetchRequest)
-          } catch {
-            throw networkError
-          }
-        }
-
-        // Already a RequestError
-        if (defaults.onError && !isRequestError(error)) {
-          defaults.onError(error as import('../types.js').RequestError)
-        }
-
-        // Try to recover with error interceptors
         try {
-          const recovered = await applyErrorInterceptors(
-            error as import('../types.js').RequestError,
+          if (callerSignal?.aborted) {
+            throw callerSignal.reason
+          }
+
+          fetchRequest = prepareRequest(attemptConfig)
+
+          let response = await executeFetch(fetchRequest, attemptConfig.transport)
+
+          // Handle download progress
+          if (attemptConfig.onDownloadProgress) {
+            response = trackDownloadProgress(response, attemptConfig.onDownloadProgress)
+          }
+
+          // Apply onResponse hook from config
+          if (defaults.onResponse) {
+            const result = defaults.onResponse(response)
+            response = result instanceof Promise ? await result : result
+          }
+
+          // Apply response interceptors
+          response = await applyResponseInterceptors(
+            response,
             responseInterceptors as InterceptorManagerImpl<Response>,
-            internalConfig
+            attemptConfig
           )
-          return processResponse<T>(recovered, internalConfig, fetchRequest)
-        } catch {
-          throw error
+
+          // Validate status
+          const validateStatus = attemptConfig.validateStatus ?? DEFAULT_CONFIG.validateStatus
+          if (!isSuccessStatus(response.status, validateStatus)) {
+            throw await createResponseError(response, attemptConfig, fetchRequest)
+          }
+
+          // Process response (body is read while the timeout still applies)
+          return await processResponse<T>(response, attemptConfig, fetchRequest)
+        } catch (caught) {
+          let error: RequestError
+          if (isRequestError(caught)) {
+            error = caught
+          } else if (timeoutController?.signal.aborted && !callerSignal?.aborted) {
+            error = createError(`Request timeout after ${timeout}ms`, attemptConfig, 'ERR_TIMEOUT', fetchRequest, undefined, undefined, caught)
+          } else if (callerSignal?.aborted) {
+            error = createCancelError(callerSignal.reason, attemptConfig, fetchRequest)
+          } else {
+            error = createNetworkError(caught as Error, attemptConfig, fetchRequest)
+            if (isTimeoutAbortError(caught as Error)) {
+              error.code = 'ERR_TIMEOUT'
+              if (timeout && timeout > 0) {
+                error.message = `Request timeout after ${timeout}ms`
+              }
+            }
+          }
+
+          defaults.onError?.(error)
+
+          // Error interceptors may recover with a Response or replace the error
+          const recovered = await applyErrorInterceptors(
+            error,
+            responseInterceptors as InterceptorManagerImpl<Response>,
+            attemptConfig
+          )
+          return await processResponse<T>(recovered, attemptConfig, fetchRequest)
+        }
+      } finally {
+        clearTimeout(timer)
+        if (!keepLinked) {
+          attemptSignal.cleanup()
         }
       }
     }
 
-    // Apply retry logic
+    // Apply retry logic; a stream body cannot be sent twice
     const retryConfig = internalConfig.retry
-    const resultPromise = withRetry(
-      executeRequest,
-      retryConfig,
-      internalConfig
-    )
+    const resultPromise = withRetry(executeRequest, retryConfig, internalConfig, {
+      signal: callerSignal,
+      canRetry: () => !isStream(internalConfig.body),
+    })
+    if (!keepLinked) {
+      resultPromise.then(caller.cleanup, caller.cleanup)
+    }
 
     // Return cancelable if requested
     if (cancelable && abortController) {
@@ -259,7 +271,11 @@ export function createClient(config: ClientConfig = {}): RequestClient {
    * Create an extended client with merged config
    */
   function extend(extendConfig: ClientConfig): RequestClient {
-    const mergedConfig = deepMerge(defaults, extendConfig)
+    const mergedConfig = deepMerge<ClientConfig>(defaults, extendConfig)
+    // Headers may be Headers instances, which deepMerge would replace wholesale
+    if (defaults.headers || extendConfig.headers) {
+      mergedConfig.headers = mergeHeaders(defaults.headers, extendConfig.headers)
+    }
     const extendedClient = createClient(mergedConfig)
 
     // Copy interceptors

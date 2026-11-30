@@ -45,18 +45,22 @@ export type ErrorHook = (error: RequestError) => unknown
 // ============ RETRY CONFIG ============
 
 export interface RetryConfig {
-  /** Max retry attempts */
+  /** Number of retries after the first attempt (a request runs at most limit + 1 times) */
   limit: number
   /** Methods to retry (default: GET, HEAD, OPTIONS, PUT, DELETE) */
   methods?: HttpMethod[]
   /** Status codes to retry (default: 408, 429, 500, 502, 503, 504) */
   statusCodes?: number[]
+  /** Alias of `statusCodes` (used when `statusCodes` is not set) */
+  retryOn?: number[]
   /** Initial delay in ms (default: 1000) */
   delay?: number
   /** Backoff strategy (default: exponential) */
   backoff?: 'linear' | 'exponential'
-  /** Max delay in ms (default: 30000) */
+  /** Max delay in ms, also caps a server's Retry-After (default: 30000) */
   maxDelay?: number
+  /** Randomize each backoff delay between 0 and the computed delay (default: false) */
+  jitter?: boolean
   /** Custom retry condition */
   retryCondition?: (error: RequestError) => boolean
   /** Retry callback */
@@ -71,6 +75,12 @@ export type RequestTransport = (request: Request) => Promise<Response>
 export interface ClientConfig {
   /** Base URL for all requests */
   baseURL?: string
+  /**
+   * Allow absolute (`https://...`) and protocol-relative (`//host`) request
+   * URLs to bypass `baseURL` (default: true). Set to false when request paths
+   * can come from untrusted input so default headers never reach another host.
+   */
+  allowAbsoluteUrls?: boolean
   /** Default headers */
   headers?: HeadersInit | Record<string, string>
   /** Timeout in ms (0 = no timeout) */
@@ -120,6 +130,8 @@ export interface RequestOptions extends Omit<ClientConfig, 'baseURL'> {
   form?: Record<string, unknown> | FormData
   /** Abort signal */
   signal?: AbortSignal
+  /** Axios-style cancel token (see `CancelToken.source()`) */
+  cancelToken?: CancelToken
   /** Upload progress callback */
   onUploadProgress?: ProgressCallback
   /** Download progress callback */
@@ -279,9 +291,12 @@ export interface UseRequestResult<T> {
 export interface UseQueryOptions<T> {
   /** Enable/disable query */
   enabled?: boolean
-  /** Time until data is stale (ms) */
+  /** Time until data is stale (ms); stale data is refetched on window focus/reconnect */
   staleTime?: number
-  /** Time to keep in cache (ms) */
+  /**
+   * @deprecated Not implemented: useQuery keeps no shared cache, so this
+   * option has no effect.
+   */
   cacheTime?: number
   /** Refetch on window focus */
   refetchOnWindowFocus?: boolean
@@ -331,7 +346,7 @@ export interface UseInfiniteQueryOptions<T> {
   getPreviousPageParam?: (firstPage: T, pages: T[]) => unknown | undefined
   /** Enable/disable query */
   enabled?: boolean
-  /** Time until data is stale (ms) */
+  /** @deprecated Not implemented: has no effect in useInfiniteQuery. */
   staleTime?: number
   /** Success callback */
   onSuccess?: (data: T[]) => void

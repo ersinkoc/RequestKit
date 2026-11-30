@@ -12,7 +12,7 @@ describe('Merge Utilities', () => {
     it('should merge objects deeply', () => {
       const a = { x: 1, nested: { a: 1 } }
       const b = { y: 2, nested: { b: 2 } }
-      const result = deepMerge(a, b)
+      const result = deepMerge<Record<string, unknown>>(a, b)
 
       expect(result).toEqual({
         x: 1,
@@ -43,13 +43,13 @@ describe('Merge Utilities', () => {
       const a = { a: 1 }
       const b = { b: 2 }
       const c = { c: 3 }
-      expect(deepMerge(a, b, c)).toEqual({ a: 1, b: 2, c: 3 })
+      expect(deepMerge<Record<string, unknown>>(a, b, c)).toEqual({ a: 1, b: 2, c: 3 })
     })
 
     it('should not mutate original objects', () => {
       const a = { nested: { x: 1 } }
       const b = { nested: { y: 2 } }
-      deepMerge(a, b)
+      deepMerge<Record<string, unknown>>(a, b)
 
       expect(a).toEqual({ nested: { x: 1 } })
       expect(b).toEqual({ nested: { y: 2 } })
@@ -60,7 +60,7 @@ describe('Merge Utilities', () => {
     it('should merge objects shallowly', () => {
       const a = { x: 1, nested: { a: 1 } }
       const b = { y: 2, nested: { b: 2 } }
-      const result = shallowMerge(a, b)
+      const result = shallowMerge<Record<string, unknown>>(a, b)
 
       expect(result).toEqual({
         x: 1,

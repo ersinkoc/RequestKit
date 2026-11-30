@@ -42,6 +42,49 @@ export function combineSignals(...signals: (AbortSignal | undefined)[]): AbortSi
 }
 
 /**
+ * Link several signals into one without leaking listeners.
+ * Call `cleanup()` once the operation has settled so long-lived caller
+ * signals do not accumulate listeners across requests.
+ */
+export function linkSignals(...signals: (AbortSignal | undefined)[]): {
+  signal: AbortSignal | undefined
+  cleanup: () => void
+} {
+  const present = signals.filter((signal): signal is AbortSignal => signal !== undefined)
+  if (present.length === 0) {
+    return { signal: undefined, cleanup: () => {} }
+  }
+  if (present.length === 1) {
+    return { signal: present[0], cleanup: () => {} }
+  }
+
+  const controller = new AbortController()
+  const listeners: Array<[AbortSignal, () => void]> = []
+  const cleanup = () => {
+    for (const [signal, listener] of listeners) {
+      signal.removeEventListener('abort', listener)
+    }
+    listeners.length = 0
+  }
+
+  for (const signal of present) {
+    if (signal.aborted) {
+      cleanup()
+      controller.abort(signal.reason)
+      return { signal: controller.signal, cleanup }
+    }
+    const listener = () => {
+      cleanup()
+      controller.abort(signal.reason)
+    }
+    signal.addEventListener('abort', listener, { once: true })
+    listeners.push([signal, listener])
+  }
+
+  return { signal: controller.signal, cleanup }
+}
+
+/**
  * Create a timeout error
  */
 export function createTimeoutError(

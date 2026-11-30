@@ -9,7 +9,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Nothing yet.
 
-## [1.1.0] - 2026-11-30
+## [1.2.0] - 2026-11-30
+
+This release also contains the changes listed under 1.1.0, which was never published to npm (the previous npm release is 1.0.0).
+
+### Fixed
+
+- `retry.limit` now means the number of retries, as documented: `retry: 3` makes up to 4 attempts. Before, a request ran at most `limit` times, so `retry: 1` never retried.
+- The documented `retry.retryOn` option was ignored; it now works as an alias of `statusCodes`.
+- `Retry-After` response headers (seconds or HTTP date) are honored, capped by `maxDelay`. Malformed values such as `12abc` are ignored instead of being read as 12 seconds.
+- The README `CancelToken` example did nothing: `cancelToken` was not a request option. Cancel tokens now abort the request (also when already canceled) and reject with `ERR_CANCELED`.
+- Cancelling through `cancelable: true` (`cancel()`) or `AbortController.abort(reason)` with a custom reason was reported as `ERR_NETWORK` (and could be retried); it is now `ERR_CANCELED` with the reason's message.
+- Aborting while a retry is waiting for its backoff delay rejected only after the full delay; it now rejects immediately with `ERR_CANCELED`.
+- The timeout timer was never cleared, so a successful request with `timeout: 30000` kept a Node.js process alive for 30 seconds. Timers are now cleared as soon as each attempt settles.
+- Listeners added to a caller's `AbortSignal` were never removed, so a long-lived signal reused across requests accumulated one listener per request.
+- A request whose body is a `ReadableStream` is no longer retried (the stream was already consumed, so the retry failed with a misleading error).
+- Configuration and interceptor errors without a response (for example `ERR_BAD_REQUEST`) are no longer retried; only network errors, timeouts and the configured status codes are.
+- An error thrown by a response error interceptor was discarded and the original error rethrown. The new error now reaches the caller (as a `RequestError` with the thrown value as `cause` and the original `status`/`response`).
+- An error thrown by a request interceptor rejected with a plain object instead of an `Error`; it is now a `RequestError` with `cause`.
+- The README interceptor example (`config.headers = { ...config.headers, ... }`) silently dropped all default headers such as `Authorization` and crashed POST requests (`e.has is not a function`). Plain-object headers assigned by interceptors are now accepted, and the README shows `config.headers.set(...)`.
+- `client.extend()` dropped the parent's headers when they were given as a `Headers` instance.
+- An empty response body with a JSON content type resolved to `''`; it now resolves to `undefined`, like other empty bodies.
+- `deepMerge`/`deepClone` (used for every client and request config) let a `__proto__` key replace the prototype of the merged object; `__proto__`, `constructor` and `prototype` keys are now ignored.
+- `createParamsSerializer()` reported `arrayFormat: 'brackets'` while encoding arrays as `repeat`; it now reports `'repeat'`.
+- `useQuery` kept a scheduled retry timer after unmount and sent the request anyway.
+
+### Added
+
+- `allowAbsoluteUrls: false` client/request option: absolute and protocol-relative URLs are rejected instead of bypassing `baseURL` with the default headers.
+- `retry.jitter` option (full jitter, off by default).
+- README sections on retry behavior and security (absolute URLs, redirects, error logging).
+
+### Changed
+
+- `timeout` now applies to each attempt and also covers reading the response body (except for `responseType: 'stream'` and `'raw'`). A timed-out idempotent request is retried when retries are enabled; previously one timer covered all attempts and a timeout ended the request.
+- `error.config`, `error.request` and `error.response` are non-enumerable, so `console.log(error)` no longer prints request headers such as `Authorization`. They are still readable as properties.
+- `getRetryAfterDelay()` returns `0` for a date in the past (retry now) instead of `undefined`.
+- The React entry now shares code with the main entry through a common chunk instead of bundling its own copy.
+- The README bundle-size claim is corrected (about 6 KB core, 7 KB with the React adapter, min+gzip).
+- `cacheTime` (`useQuery`) and `staleTime` (`useInfiniteQuery`) are marked deprecated: they were never implemented.
+- `package.json` exports `./package.json`; repository URLs use the GitHub repository's casing.
+
+## [1.1.0] - 2026-11-30 (not published)
 
 ### Added
 

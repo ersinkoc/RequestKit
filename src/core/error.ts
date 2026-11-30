@@ -12,9 +12,9 @@ export class RequestErrorImpl extends Error implements RequestError {
   status?: number
   statusText?: string
   data?: unknown
-  config: InternalRequestConfig
-  request?: Request
-  response?: Response
+  declare config: InternalRequestConfig
+  declare request?: Request
+  declare response?: Response
   code?: ErrorCode
 
   constructor(
@@ -23,14 +23,22 @@ export class RequestErrorImpl extends Error implements RequestError {
     code?: ErrorCode,
     request?: Request,
     response?: Response,
-    data?: unknown
+    data?: unknown,
+    cause?: unknown
   ) {
     super(message)
-    this.config = config
     this.code = code
-    this.request = request
-    this.response = response
     this.data = data
+
+    // config, request and response carry the request headers (Authorization,
+    // Cookie, ...). Keep them accessible but non-enumerable so that logging or
+    // serializing an error does not print credentials.
+    hide(this, 'config', config)
+    hide(this, 'request', request)
+    hide(this, 'response', response)
+    if (cause !== undefined) {
+      hide(this, 'cause', cause)
+    }
 
     if (response) {
       this.status = response.status
@@ -63,6 +71,10 @@ export class RequestErrorImpl extends Error implements RequestError {
   }
 }
 
+function hide(target: object, key: string, value: unknown): void {
+  Object.defineProperty(target, key, { value, writable: true, configurable: true, enumerable: false })
+}
+
 /**
  * Create a RequestError from various inputs
  */
@@ -72,9 +84,37 @@ export function createError(
   code?: ErrorCode,
   request?: Request,
   response?: Response,
-  data?: unknown
+  data?: unknown,
+  cause?: unknown
 ): RequestError {
-  return new RequestErrorImpl(message, config, code, request, response, data)
+  return new RequestErrorImpl(message, config, code, request, response, data, cause)
+}
+
+/**
+ * Human-readable text for an abort reason (Error, Cancel, string, ...).
+ */
+export function abortReasonMessage(reason: unknown, fallback = 'Request canceled'): string {
+  if (typeof reason === 'string' && reason) {
+    return reason
+  }
+  if (reason && typeof reason === 'object' && 'message' in reason) {
+    const message = (reason as { message?: unknown }).message
+    if (typeof message === 'string' && message && message !== 'This operation was aborted') {
+      return message
+    }
+  }
+  return fallback
+}
+
+/**
+ * Create an ERR_CANCELED error for a caller-initiated abort.
+ */
+export function createCancelError(
+  reason: unknown,
+  config: InternalRequestConfig,
+  request?: Request
+): RequestError {
+  return createError(abortReasonMessage(reason), config, 'ERR_CANCELED', request, undefined, undefined, reason)
 }
 
 /**

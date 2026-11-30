@@ -14,7 +14,9 @@ import { combineURLs, buildURL, isAbsoluteURL } from '../utils/url.js'
 import { deepMerge } from '../utils/merge.js'
 import { isFunction, isArray, isPlainObject, isStream } from '../utils/is.js'
 import { serializeBody, shouldHaveBody } from '../serializers/body.js'
-import { mergeHeaders, setHeaderIfMissing } from '../serializers/headers.js'
+import { mergeHeaders, normalizeHeaders, setHeaderIfMissing } from '../serializers/headers.js'
+import { isHeaders } from '../utils/is.js'
+import { createError } from './error.js'
 import { applyParamsSerializer } from '../serializers/params.js'
 import { wrapBodyWithProgress } from '../features/progress.js'
 
@@ -32,6 +34,16 @@ export const DEFAULT_CONFIG: Partial<ClientConfig> = {
  */
 export function buildFullURL(config: InternalRequestConfig): string {
   let url = config.url
+
+  if (config.allowAbsoluteUrls === false && isAbsoluteURL(url)) {
+    // Absolute and protocol-relative URLs would send the default headers
+    // (e.g. Authorization) to whatever host the URL names.
+    throw createError(
+      `Absolute URL "${url}" is not allowed (allowAbsoluteUrls: false)`,
+      config,
+      'ERR_BAD_REQUEST'
+    )
+  }
 
   // Combine with base URL if not absolute
   if (config.baseURL && !isAbsoluteURL(url)) {
@@ -107,6 +119,11 @@ export function mergeConfig(
  * Returns Request object ready for fetch
  */
 export function prepareRequest(config: InternalRequestConfig): Request {
+  // Interceptors may assign a plain object (or array) instead of Headers.
+  if (!isHeaders(config.headers)) {
+    config.headers = normalizeHeaders(config.headers as HeadersInit | undefined)
+  }
+
   // Build full URL
   const url = buildFullURL(config)
 

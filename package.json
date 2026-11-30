@@ -1,16 +1,16 @@
 {
   "name": "@oxog/requestkit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Zero-dependency HTTP client built on native fetch with interceptors, retry, and progress tracking",
   "author": "Ersin KOÇ",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ersinkoc/requestkit.git"
+    "url": "git+https://github.com/ersinkoc/RequestKit.git"
   },
   "homepage": "https://requestkit.oxog.dev",
   "bugs": {
-    "url": "https://github.com/ersinkoc/requestkit/issues"
+    "url": "https://github.com/ersinkoc/RequestKit/issues"
   },
   "keywords": [
     "http",
@@ -50,7 +50,8 @@
         "types": "./dist/react/index.d.cts",
         "default": "./dist/react/index.cjs"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -65,11 +66,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src --max-warnings=0",
-    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests scripts --max-warnings=0",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "clean": "rimraf dist",
     "test:package": "node scripts/check-package.mjs",
-    "prepublishOnly": "npm run lint && npm run typecheck && npm run test:coverage && npm run clean && npm run build && npm run test:package"
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
