@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Nothing yet.
 
+## [1.1.0] - 2026-11-30
+
+### Added
+
+- Client and request options for a Fetch-compatible transport and redirect mode.
+- Installed-package tests for the ESM and CommonJS entry points, React adapter and real HTTP response handling.
+
+### Fixed
+
+- Preserve caller cancellation when a request also exposes its own cancel handle.
+- Track upload progress on the prepared request body so request transformations and redirect settings are preserved.
+
 ## [1.0.0] - 2025-12-29
 
 ### Added

@@ -212,8 +212,28 @@ Creates a new HTTP client instance.
 | `headers` | `Record<string, string>` | Default headers |
 | `timeout` | `number` | Request timeout in ms |
 | `retry` | `RetryConfig` | Retry configuration |
+| `transport` | `RequestTransport` | Execute the prepared request with a custom transport |
+| `redirect` | `RequestRedirect` | Redirect mode |
 | `validateStatus` | `(status: number) => boolean` | Custom status validation |
 | `responseType` | `'json' \| 'text' \| 'blob' \| 'arraybuffer'` | Response type |
+
+### Custom transports and redirects
+
+Set `transport` on `createClient` or override it in a single request. The transport receives a fully prepared `Request` and returns a `Promise<Response>`. It should respect the request URL, abort signal, and redirect mode.
+
+```typescript
+const client = createClient({
+  transport: request => fetch(request),
+})
+
+const response = await client.get<Response>('https://api.example.com/report', {
+  redirect: 'manual',
+  responseType: 'raw',
+  validateStatus: () => true,
+})
+```
+
+When the selected transport exposes an intermediate response, `responseType: 'raw'` and a status validator that accepts the response let the caller inspect it before reading the body. The default transport uses native fetch and its default redirect behavior.
 
 ### HTTP Methods
 

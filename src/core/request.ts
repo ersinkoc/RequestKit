@@ -5,16 +5,18 @@
 import type {
   ClientConfig,
   RequestOptions,
+  RequestTransport,
   InternalRequestConfig,
   HttpMethod,
   TransformFn,
 } from '../types.js'
 import { combineURLs, buildURL, isAbsoluteURL } from '../utils/url.js'
 import { deepMerge } from '../utils/merge.js'
-import { isFunction, isArray, isPlainObject } from '../utils/is.js'
+import { isFunction, isArray, isPlainObject, isStream } from '../utils/is.js'
 import { serializeBody, shouldHaveBody } from '../serializers/body.js'
 import { mergeHeaders, setHeaderIfMissing } from '../serializers/headers.js'
 import { applyParamsSerializer } from '../serializers/params.js'
+import { wrapBodyWithProgress } from '../features/progress.js'
 
 /**
  * Default configuration
@@ -141,8 +143,12 @@ export function prepareRequest(config: InternalRequestConfig): Request {
     setHeaderIfMissing(config.headers, 'Content-Type', contentType)
   }
 
-  // Build fetch options
-  const fetchOptions: RequestInit = {
+  if (body !== undefined && config.onUploadProgress) {
+    body = wrapBodyWithProgress(body, config.onUploadProgress)
+  }
+
+  // Node requires an explicit duplex mode when the prepared body is a stream.
+  const fetchOptions: RequestInit & { duplex?: 'half' } = {
     method: config.method,
     headers: config.headers,
     body,
@@ -150,14 +156,18 @@ export function prepareRequest(config: InternalRequestConfig): Request {
     credentials: config.credentials,
     cache: config.cache,
     mode: config.mode,
+    redirect: config.redirect,
+  }
+  if (isStream(body)) {
+    fetchOptions.duplex = 'half'
   }
 
   return new Request(url, fetchOptions)
 }
 
 /**
- * Execute fetch with error handling
+ * Execute the prepared request with the selected transport.
  */
-export async function executeFetch(request: Request): Promise<Response> {
-  return fetch(request)
+export async function executeFetch(request: Request, transport?: RequestTransport): Promise<Response> {
+  return transport ? transport(request) : fetch(request)
 }

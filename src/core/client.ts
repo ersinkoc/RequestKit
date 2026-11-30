@@ -18,9 +18,9 @@ import { applyResponseInterceptors, applyErrorInterceptors } from '../intercepto
 import { mergeConfig, prepareRequest, executeFetch, DEFAULT_CONFIG } from './request.js'
 import { processResponse, isSuccessStatus } from './response.js'
 import { createNetworkError, createResponseError, isRequestError } from './error.js'
-import { applyTimeout, isTimeoutAbortError } from '../features/timeout.js'
+import { applyTimeout, combineSignals, isTimeoutAbortError } from '../features/timeout.js'
 import { withRetry } from '../features/retry.js'
-import { trackDownloadProgress, wrapBodyWithProgress } from '../features/progress.js'
+import { trackDownloadProgress } from '../features/progress.js'
 import { makeCancelable } from '../features/cancel.js'
 import { isPlainObject } from '../utils/is.js'
 
@@ -78,7 +78,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
 
     if (cancelable) {
       abortController = new AbortController()
-      internalConfig.signal = abortController.signal
+      internalConfig.signal = combineSignals(internalConfig.signal, abortController.signal)
     }
 
     // Apply timeout
@@ -96,33 +96,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
         // Prepare request
         fetchRequest = prepareRequest(internalConfig)
 
-        // Handle upload progress
-        if (internalConfig.onUploadProgress && fetchRequest.body) {
-          // Clone the body for progress tracking
-          const originalBody = internalConfig.body ?? internalConfig.json ?? internalConfig.form
-          if (originalBody) {
-            const { body: serializedBody } = await import('../serializers/body.js').then(m => m.serializeBody(internalConfig))
-            if (serializedBody) {
-              const trackedBody = wrapBodyWithProgress(
-                serializedBody,
-                internalConfig.onUploadProgress
-              )
-              // Recreate request with tracked body
-              fetchRequest = new Request(fetchRequest.url, {
-                method: fetchRequest.method,
-                headers: fetchRequest.headers,
-                body: trackedBody,
-                signal: internalConfig.signal,
-                credentials: internalConfig.credentials,
-                cache: internalConfig.cache,
-                mode: internalConfig.mode,
-              })
-            }
-          }
-        }
-
-        // Execute fetch
-        let response = await executeFetch(fetchRequest)
+        let response = await executeFetch(fetchRequest, internalConfig.transport)
 
         // Handle download progress
         if (internalConfig.onDownloadProgress) {

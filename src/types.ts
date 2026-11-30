@@ -65,6 +65,9 @@ export interface RetryConfig {
 
 // ============ CLIENT CONFIG ============
 
+/** A Fetch-compatible transport called with the fully prepared request. */
+export type RequestTransport = (request: Request) => Promise<Response>
+
 export interface ClientConfig {
   /** Base URL for all requests */
   baseURL?: string
@@ -82,6 +85,10 @@ export interface ClientConfig {
   cache?: RequestCache
   /** Request mode */
   mode?: RequestMode
+  /** Fetch redirect mode (default: follow) */
+  redirect?: RequestRedirect
+  /** Override native fetch for this client or request */
+  transport?: RequestTransport
   /** Query params serialization */
   paramsSerializer?: ParamsSerializer
   /** Status validation (default: 200-299) */

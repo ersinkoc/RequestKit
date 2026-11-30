@@ -17,6 +17,7 @@ export type {
   // Config
   ClientConfig,
   RequestOptions,
+  RequestTransport,
   RetryConfig,
   ParamsSerializer,
 
