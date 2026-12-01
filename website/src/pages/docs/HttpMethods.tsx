@@ -75,17 +75,13 @@ await api.delete('/users/batch', {
   },
 })`
 
-const headOptions = `import type { RequestResponse } from '@oxog/requestkit'
-
-// HEAD and OPTIONS resolve to undefined when the status is accepted
+const headOptions = `// HEAD and OPTIONS resolve to undefined when the status is accepted
+// (typed Promise<void>, no type parameter)
 await api.head('/users')
 await api.options('/users')
 
-// Need the status or headers? Ask for the raw result
-const res = await api.request<RequestResponse>('/users', {
-  method: 'HEAD',
-  raw: true,
-})
+// Need the status or headers? Ask for the raw result: RequestResponse<void>
+const res = await api.head('/users', { raw: true })
 res.status                         // 200
 res.headers.get('x-total-count')   // e.g. '42'`
 
@@ -108,9 +104,7 @@ await api.request('/resource', {
   json: payload,
 })`
 
-const responseTypes = `import type { RequestResponse } from '@oxog/requestkit'
-
-// JSON response (default; an empty body resolves to undefined)
+const responseTypes = `// JSON response (default; an empty body resolves to undefined)
 const json = await api.get<User>('/users/1')
 
 // Text response
@@ -128,10 +122,15 @@ const buffer = await api.get<ArrayBuffer>('/binary', {
   responseType: 'arrayBuffer',
 })
 
-// Data plus status and headers
-const full = await api.get<RequestResponse<User>>('/users/1', { raw: true })
+// Data plus status and headers: typed RequestResponse<User>
+const full = await api.get<User>('/users/1', { raw: true })
 full.status // 200
-full.data   // User`
+full.data   // User
+
+// Cancelable: resolves to { data, cancel } (CancelableRequest<User>)
+const { data, cancel } = await api.get<User>('/users/1', { cancelable: true })
+setTimeout(cancel, 1000)
+const user = await data // User, or rejects with code 'ERR_CANCELED'`
 
 const typeSafety = `interface User {
   id: number
@@ -213,7 +212,7 @@ export default function HttpMethods() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Response Types</h2>
         <p className="mt-4 text-slate-400">
-          Control the response format with the <code className="text-primary-400">responseType</code> option:
+          Control the response format with the <code className="text-primary-400">responseType</code> option. <code className="text-primary-400">raw: true</code> and <code className="text-primary-400">cancelable: true</code> change what the call resolves to, and its return type follows them:
         </p>
         <CodeBlock code={responseTypes} language="typescript" />
       </section>

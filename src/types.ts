@@ -244,18 +244,87 @@ export interface Cancel {
 
 // ============ REQUEST CLIENT ============
 
+/** Options without `cancelable: true` or `raw: true`: the method resolves to the body. */
+export type PlainOptions = RequestOptions & { cancelable?: false; raw?: false }
+
+/** Options that make a method resolve to a `CancelableRequest` (`cancelable: true`). */
+export type CancelableOptions = RequestOptions & { cancelable: true }
+
+/** Options that make a method resolve to a `RequestResponse` (`raw: true`). */
+export type RawOptions = RequestOptions & { raw: true }
+
+/**
+ * Result of a `raw: true` request. A type argument that is already a
+ * `RequestResponse` (as in `get<RequestResponse<User>>(url, { raw: true })`)
+ * is kept as-is; any other `T` describes the body: `RequestResponse<T>`.
+ */
+export type RawResult<T> = [T] extends [RequestResponse<unknown>] ? T : RequestResponse<T>
+
+/**
+ * Result of a `cancelable: true` request. A type argument that is already a
+ * `CancelableRequest` is kept as-is; any other `T` describes the body.
+ */
+export type CancelableResult<T> = [T] extends [CancelableRequest<unknown>] ? T : CancelableRequest<T>
+
 export interface RequestClient {
-  // HTTP methods - return data directly
+  // Every method resolves to the parsed body (T) by default.
+  // `cancelable: true` resolves to `{ data, cancel }` (CancelableRequest) and
+  // `raw: true` to a RequestResponse; both together to CancelableRequest<RequestResponse<T>>.
+  // The first overload also catches `any`-typed options so they keep resolving to T.
+
+  get<T = unknown>(url: string, options?: PlainOptions): Promise<T>
+  get<T = unknown>(url: string, options: CancelableOptions & RawOptions): Promise<CancelableResult<RawResult<T>>>
+  get<T = unknown>(url: string, options: CancelableOptions): Promise<CancelableResult<T>>
+  get<T = unknown>(url: string, options: RawOptions): Promise<RawResult<T>>
   get<T = unknown>(url: string, options?: RequestOptions): Promise<T>
+
+  post<T = unknown>(url: string, body?: unknown, options?: PlainOptions): Promise<T>
+  post<T = unknown>(url: string, body: unknown, options: CancelableOptions & RawOptions): Promise<CancelableResult<RawResult<T>>>
+  post<T = unknown>(url: string, body: unknown, options: CancelableOptions): Promise<CancelableResult<T>>
+  post<T = unknown>(url: string, body: unknown, options: RawOptions): Promise<RawResult<T>>
   post<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
+
+  put<T = unknown>(url: string, body?: unknown, options?: PlainOptions): Promise<T>
+  put<T = unknown>(url: string, body: unknown, options: CancelableOptions & RawOptions): Promise<CancelableResult<RawResult<T>>>
+  put<T = unknown>(url: string, body: unknown, options: CancelableOptions): Promise<CancelableResult<T>>
+  put<T = unknown>(url: string, body: unknown, options: RawOptions): Promise<RawResult<T>>
   put<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
+
+  patch<T = unknown>(url: string, body?: unknown, options?: PlainOptions): Promise<T>
+  patch<T = unknown>(url: string, body: unknown, options: CancelableOptions & RawOptions): Promise<CancelableResult<RawResult<T>>>
+  patch<T = unknown>(url: string, body: unknown, options: CancelableOptions): Promise<CancelableResult<T>>
+  patch<T = unknown>(url: string, body: unknown, options: RawOptions): Promise<RawResult<T>>
   patch<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
+
+  delete<T = unknown>(url: string, options?: PlainOptions): Promise<T>
+  delete<T = unknown>(url: string, options: CancelableOptions & RawOptions): Promise<CancelableResult<RawResult<T>>>
+  delete<T = unknown>(url: string, options: CancelableOptions): Promise<CancelableResult<T>>
+  delete<T = unknown>(url: string, options: RawOptions): Promise<RawResult<T>>
   delete<T = unknown>(url: string, options?: RequestOptions): Promise<T>
+
+  // HEAD and OPTIONS resolve without data (undefined for an empty body)
+  head(url: string, options?: PlainOptions): Promise<void>
+  head(url: string, options: CancelableOptions & RawOptions): Promise<CancelableRequest<RequestResponse<void>>>
+  head(url: string, options: CancelableOptions): Promise<CancelableRequest<void>>
+  head(url: string, options: RawOptions): Promise<RequestResponse<void>>
   head(url: string, options?: RequestOptions): Promise<void>
+
+  options(url: string, options?: PlainOptions): Promise<void>
+  options(url: string, options: CancelableOptions & RawOptions): Promise<CancelableRequest<RequestResponse<void>>>
+  options(url: string, options: CancelableOptions): Promise<CancelableRequest<void>>
+  options(url: string, options: RawOptions): Promise<RequestResponse<void>>
   options(url: string, options?: RequestOptions): Promise<void>
 
   // Generic request
+  request<T = unknown>(url: string, options?: PlainOptions): Promise<T>
+  request<T = unknown>(url: string, options: CancelableOptions & RawOptions): Promise<CancelableResult<RawResult<T>>>
+  request<T = unknown>(url: string, options: CancelableOptions): Promise<CancelableResult<T>>
+  request<T = unknown>(url: string, options: RawOptions): Promise<RawResult<T>>
   request<T = unknown>(url: string, options?: RequestOptions): Promise<T>
+  request<T = unknown>(options: PlainOptions & { url: string }): Promise<T>
+  request<T = unknown>(options: CancelableOptions & RawOptions & { url: string }): Promise<CancelableResult<RawResult<T>>>
+  request<T = unknown>(options: CancelableOptions & { url: string }): Promise<CancelableResult<T>>
+  request<T = unknown>(options: RawOptions & { url: string }): Promise<RawResult<T>>
   request<T = unknown>(options: RequestOptions & { url: string }): Promise<T>
 
   // Interceptors

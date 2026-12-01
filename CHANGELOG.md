@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Nothing yet.
 
+## [1.2.1] - 2026-12-01
+
+### Fixed
+
+- TypeScript: `cancelable: true` resolves to `{ data, cancel }` but every method was typed `Promise<T>`, so `const { data, cancel } = await api.get<User>(url, { cancelable: true })` did not compile without a cast. Methods are now typed `Promise<CancelableRequest<T>>` for `cancelable: true`.
+- TypeScript: `raw: true` resolves to a `RequestResponse` (`data`, `status`, `headers`, ...) but was typed `Promise<T>`. Methods are now typed `Promise<RequestResponse<T>>` for `raw: true`, and `Promise<CancelableRequest<RequestResponse<T>>>` with both options. The documented workaround `get<RequestResponse<User>>(url, { raw: true })` keeps its type. Runtime behavior is unchanged; options that are not literally `true` (for example a variable typed `RequestOptions`, or `any`) still give `Promise<T>`.
+- README: `responseType` lists the real values (`'arrayBuffer'`, not `'arraybuffer'`, plus `'stream'` and `'raw'`); `head` and `options` are documented as what they are (no type parameter, resolve to `undefined`); `cancelable: true` and `raw: true` are documented; documentation links point to https://requestkit.oxog.dev.
+- A source comment in the retry code said timeouts are not retried. They are (for the allowed methods), as documented.
+
 ## [1.2.0] - 2026-11-30
 
 This release also contains the changes listed under 1.1.0, which was never published to npm (the previous npm release is 1.0.0).

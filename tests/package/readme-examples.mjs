@@ -24,6 +24,7 @@ const server = createServer((req, res) => {
     if (path === '/v1/flaky') return hits.get(path) < 3 ? send(503, {}, { 'Retry-After': '0' }) : send(200, { attempts: hits.get(path) })
     if (path === '/v1/slow') return setTimeout(() => { if (!res.destroyed) send(200, {}) }, 2000)
     if (path === '/v1/upload') return send(200, { received: body.length })
+    if (path === '/v1/count') return send(200, req.method === 'HEAD' ? undefined : [], { 'x-total-count': '42' })
     send(404, {})
   })
 })
@@ -82,6 +83,20 @@ for (const [mode, load] of [['ESM', () => import('@oxog/requestkit')], ['CommonJ
     const pending = api.get('/slow', { cancelToken: source.token })
     setTimeout(() => source.cancel('Operation canceled'), 20)
     await assert.rejects(pending, error => isCancelError(error) && error.message === 'Operation canceled')
+
+    // cancelable: true resolves to { data, cancel }
+    const handle = await api.get('/users', { cancelable: true })
+    assert.deepEqual(Object.keys(handle).sort(), ['cancel', 'data'])
+    assert.deepEqual(await handle.data, [{ id: 1, name: 'Ada' }])
+    const slow = await api.get('/slow', { cancelable: true })
+    setTimeout(slow.cancel, 20)
+    await assert.rejects(slow.data, { code: 'ERR_CANCELED' })
+
+    // head/options resolve to undefined; raw: true gives status and headers
+    assert.equal(await api.head('/count'), undefined)
+    const head = await api.head('/count', { raw: true })
+    assert.equal(head.status, 200)
+    assert.equal(head.headers.get('x-total-count'), '42')
 
     // Timeout
     await assert.rejects(api.get('/slow', { timeout: 50, retry: 0 }), { code: 'ERR_TIMEOUT' })

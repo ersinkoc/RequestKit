@@ -28,14 +28,19 @@ interface ClientConfig {
 }`
 
 const requestClientApi = `interface RequestClient {
-  // HTTP methods: resolve to the parsed response body
+  // HTTP methods: resolve to the parsed response body.
+  // cancelable: true and raw: true change the result, and the return type
+  // follows them (simplified here; the overloads cover every method):
+  //   { cancelable: true }            -> Promise<CancelableRequest<T>>
+  //   { raw: true }                   -> Promise<RequestResponse<T>>
+  //   { cancelable: true, raw: true } -> Promise<CancelableRequest<RequestResponse<T>>>
   get<T = unknown>(url: string, options?: RequestOptions): Promise<T>
   post<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
   put<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
   patch<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
   delete<T = unknown>(url: string, options?: RequestOptions): Promise<T>
-  head(url: string, options?: RequestOptions): Promise<void>
-  options(url: string, options?: RequestOptions): Promise<void>
+  head(url: string, options?: RequestOptions): Promise<void>    // resolves to undefined
+  options(url: string, options?: RequestOptions): Promise<void> // undefined for an empty body
 
   // Generic request
   request<T = unknown>(url: string, options?: RequestOptions): Promise<T>
@@ -76,8 +81,7 @@ interface RequestOptions extends Omit<ClientConfig, 'baseURL'> {
   // Resolve to { data, status, statusText, headers, config, ok } instead of data
   raw?: boolean
 
-  // Resolve to { data: Promise<T>, cancel() } (CancelableRequest<T>).
-  // The method signatures still say Promise<T>, so cast the result.
+  // Resolve to { data: Promise<T>, cancel() } (CancelableRequest<T>)
   cancelable?: boolean
 }`
 

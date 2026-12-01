@@ -95,7 +95,8 @@ export function shouldRetry(
     return false
   }
 
-  // Don't retry canceled or timeout errors (user initiated)
+  // Don't retry cancellations (caller initiated). Timeouts (ERR_TIMEOUT) are
+  // not cancellations: they are retried below, like network errors.
   if (isCancelError(error)) {
     return false
   }

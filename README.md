@@ -10,7 +10,7 @@
 [![bundle size](https://img.shields.io/bundlephobia/minzip/@oxog/requestkit)](https://bundlephobia.com/package/@oxog/requestkit)
 [![license](https://img.shields.io/npm/l/@oxog/requestkit.svg)](LICENSE)
 
-[Documentation](https://oxog.github.io/requestkit) | [Examples](https://oxog.github.io/requestkit/examples) | [Playground](https://oxog.github.io/requestkit/playground)
+[Documentation](https://requestkit.oxog.dev) | [Examples](https://requestkit.oxog.dev/examples) | [Playground](https://requestkit.oxog.dev/playground)
 
 </div>
 
@@ -197,6 +197,14 @@ api.get('/data', { signal: controller.signal, timeout: 5000 }).catch(console.err
 controller.abort()
 ```
 
+With `cancelable: true` a method resolves to `{ data, cancel }` (`CancelableRequest<T>`) instead of the data:
+
+```typescript
+const { data, cancel } = await api.get<User>('/users/1', { cancelable: true })
+setTimeout(cancel, 1000)
+const user = await data // User, or rejects with code 'ERR_CANCELED'
+```
+
 Caller cancellation rejects with `code: 'ERR_CANCELED'` (also while waiting between retries); a timeout rejects with `code: 'ERR_TIMEOUT'`. The timeout applies to each attempt, covers reading the response body (except for `responseType: 'stream'` and `'raw'`), and its timer is cleared as soon as the attempt settles.
 
 ## Progress Tracking
@@ -227,7 +235,7 @@ Creates a new HTTP client instance.
 | `transport` | `RequestTransport` | Execute the prepared request with a custom transport |
 | `redirect` | `RequestRedirect` | Redirect mode |
 | `validateStatus` | `(status: number) => boolean` | Custom status validation |
-| `responseType` | `'json' \| 'text' \| 'blob' \| 'arraybuffer'` | Response type |
+| `responseType` | `'json' \| 'text' \| 'blob' \| 'arrayBuffer' \| 'stream' \| 'raw'` | Response type (default `'json'`) |
 
 ### Custom transports and redirects
 
@@ -250,13 +258,30 @@ When the selected transport exposes an intermediate response, `responseType: 'ra
 ### HTTP Methods
 
 ```typescript
-api.get<T>(url, options?)
-api.post<T>(url, data?, options?)
-api.put<T>(url, data?, options?)
-api.patch<T>(url, data?, options?)
-api.delete<T>(url, options?)
-api.head<T>(url, options?)
-api.options<T>(url, options?)
+api.get<T>(url, options?)          // Promise<T>
+api.post<T>(url, data?, options?)  // Promise<T>
+api.put<T>(url, data?, options?)   // Promise<T>
+api.patch<T>(url, data?, options?) // Promise<T>
+api.delete<T>(url, options?)       // Promise<T>
+api.head(url, options?)            // Promise<void>: resolves to undefined
+api.options(url, options?)         // Promise<void>: resolves to undefined for an empty body
+api.request<T>(url, options?)      // or api.request<T>({ url, method, ... })
+```
+
+`T` describes the parsed response body. Two options change what a method resolves to, and the return type follows them:
+
+| Option | Resolves to |
+|--------|-------------|
+| `raw: true` | `RequestResponse<T>`: `{ data, status, statusText, headers, config, request, ok }` |
+| `cancelable: true` | `CancelableRequest<T>`: `{ data: Promise<T>, cancel() }` |
+| both | `CancelableRequest<RequestResponse<T>>` |
+
+`head` and `options` take no type parameter; use `raw: true` to read their status and headers:
+
+```typescript
+const res = await api.head('/users', { raw: true })
+res.status                       // 200
+res.headers.get('x-total-count') // e.g. '42'
 ```
 
 ### RetryConfig

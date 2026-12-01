@@ -315,8 +315,9 @@ export function createClient(config: ClientConfig = {}): RequestClient {
     put,
     patch,
     delete: del,
-    head,
-    options: options_,
+    // Runtime results follow `cancelable`/`raw`; the overloads in RequestClient describe them
+    head: head as RequestClient['head'],
+    options: options_ as RequestClient['options'],
     interceptors,
     defaults,
     extend,
