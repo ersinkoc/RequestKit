@@ -195,7 +195,7 @@ export function useQuery<T = unknown>(
   // Initial fetch
   useEffect(() => {
     if (enabled && resolvedUrl) {
-      fetchData()
+      void fetchData()
     } else if (!enabled || !resolvedUrl) {
       // Set loading to false when disabled or URL is null
       setState(prev => ({ ...prev, loading: false }))
@@ -211,7 +211,7 @@ export function useQuery<T = unknown>(
 
     const handleFocus = () => {
       if (isStale) {
-        fetchData(true)
+        void fetchData(true)
       }
     }
 
@@ -227,7 +227,7 @@ export function useQuery<T = unknown>(
 
     const handleOnline = () => {
       if (isStale) {
-        fetchData(true)
+        void fetchData(true)
       }
     }
 
@@ -242,7 +242,7 @@ export function useQuery<T = unknown>(
     }
 
     const intervalId = setInterval(() => {
-      fetchData(true)
+      void fetchData(true)
     }, refetchInterval)
 
     return () => clearInterval(intervalId)

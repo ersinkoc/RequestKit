@@ -80,7 +80,7 @@ function trackTimers(ms: number) {
   const clearSpy = vi.spyOn(globalThis, 'clearTimeout').mockImplementation(((id?: Parameters<typeof clearTimeout>[0]) => {
     armed.delete(id)
     realClear(id)
-  }) as typeof clearTimeout)
+  }))
   return {
     pending: () => armed.size,
     restore: () => { setSpy.mockRestore(); clearSpy.mockRestore() },
@@ -140,14 +140,17 @@ beforeEach(() => {
 
 describe('timeouts', () => {
   it('aborts the in-flight request and reports ERR_TIMEOUT', async () => {
-    const api = createClient({ baseURL: a.origin, timeout: 50 })
+    // 250 ms (was 50 ms): on a loaded machine a 50 ms timeout could fire before the
+    // request reached the server, leaving nothing in flight to abort
+    const api = createClient({ baseURL: a.origin, timeout: 250 })
     const started = Date.now()
     const { error } = await settle(api.get('/hang'))
     expect(error?.code).toBe('ERR_TIMEOUT')
-    expect(error?.message).toBe('Request timeout after 50ms')
+    expect(error?.message).toBe('Request timeout after 250ms')
     expect(Date.now() - started).toBeLessThan(1000)
-    await new Promise(resolve => setTimeout(resolve, 50))
-    expect(a.closed.get('/hang')).toBe(true)
+    expect(a.hits.get('/hang')).toBe(1)
+    // The server sees the aborted connection close shortly after
+    await vi.waitFor(() => expect(a.closed.get('/hang')).toBe(true), { timeout: 2000, interval: 10 })
   })
 
   it('clears its timer once the request succeeds', async () => {

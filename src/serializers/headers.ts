@@ -24,7 +24,7 @@ export function normalizeHeaders(
   }
 
   if (isArray(headers)) {
-    return new Headers(headers as [string, string][])
+    return new Headers(headers)
   }
 
   if (isPlainObject(headers)) {
@@ -37,7 +37,7 @@ export function normalizeHeaders(
     return result
   }
 
-  return new Headers(headers as HeadersInit)
+  return new Headers(headers)
 }
 
 /**

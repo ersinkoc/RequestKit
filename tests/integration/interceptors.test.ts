@@ -297,7 +297,7 @@ describe('Interceptors Integration', () => {
         },
         (error) => {
           // Return a recovered config
-          return { ...error.config, url: 'https://api.example.com/recovered' } as any
+          return { ...error.config, url: 'https://api.example.com/recovered' }
         }
       )
 
@@ -318,7 +318,7 @@ describe('Interceptors Integration', () => {
         },
         async (error) => {
           await new Promise((r) => setTimeout(r, 10))
-          return { ...error.config, url: 'https://api.example.com/async-recovered' } as any
+          return { ...error.config, url: 'https://api.example.com/async-recovered' }
         }
       )
 

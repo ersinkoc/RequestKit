@@ -410,9 +410,9 @@ export interface UseMutationResult<T, V> {
 
 export interface UseInfiniteQueryOptions<T> {
   /** Get next page param from last page */
-  getNextPageParam: (lastPage: T, pages: T[]) => unknown | undefined
+  getNextPageParam: (lastPage: T, pages: T[]) => unknown
   /** Get previous page param from first page */
-  getPreviousPageParam?: (firstPage: T, pages: T[]) => unknown | undefined
+  getPreviousPageParam?: (firstPage: T, pages: T[]) => unknown
   /** Enable/disable query */
   enabled?: boolean
   /** @deprecated Not implemented: has no effect in useInfiniteQuery. */

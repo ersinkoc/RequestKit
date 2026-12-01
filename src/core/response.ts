@@ -126,7 +126,7 @@ export async function processResponse<T>(
     return buildResponse(data, response, config, request)
   }
 
-  return data as Awaited<T>
+  return data
 }
 
 /**

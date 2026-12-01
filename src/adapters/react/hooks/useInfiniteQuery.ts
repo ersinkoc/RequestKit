@@ -225,7 +225,7 @@ export function useInfiniteQuery<T = unknown>(
   // Initial fetch
   useEffect(() => {
     if (enabled) {
-      fetchPage(undefined, 'initial')
+      void fetchPage(undefined, 'initial')
     } else {
       setState(prev => ({ ...prev, loading: false }))
     }

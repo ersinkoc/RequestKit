@@ -303,7 +303,7 @@ describe('Client Integration', () => {
       const client = createClient({
         transformRequest: (data) => {
           if (data && typeof data === 'object') {
-            return { ...data as object, _transformed: true }
+            return { ...data, _transformed: true }
           }
           return data
         },
@@ -326,7 +326,7 @@ describe('Client Integration', () => {
       const client = createClient({
         transformResponse: (data) => {
           if (data && typeof data === 'object' && 'result' in data) {
-            return (data as { result: unknown }).result
+            return (data).result
           }
           return data
         },

@@ -64,12 +64,13 @@ describe('body serializers', () => {
   })
 
   it('reads the content type from Headers and ignores other header keys', () => {
-    const fromHeaders = serializeBody({ form: { a: 1 }, headers: new Headers({ 'X-Other': '1' }) } as never)
+    const fromHeaders = serializeBody({ form: { a: 1 }, headers: new Headers({ 'X-Other': '1' }) })
     expect(fromHeaders.body).toBeInstanceOf(FormData)
     const urlencoded = serializeBody({
       form: { a: 1 },
       headers: { Accept: 'x', 'Content-Type': 'application/x-www-form-urlencoded' },
-    } as never)
+    })
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- the body is a URLSearchParams
     expect(String(urlencoded.body)).toBe('a=1')
   })
 })

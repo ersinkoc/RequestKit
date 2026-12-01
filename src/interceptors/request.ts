@@ -37,7 +37,7 @@ export async function applyRequestInterceptors(
           }
           // If rejected returns a promise, wait for it
           if (recovered instanceof Promise) {
-            const resolvedRecovered = await recovered
+            const resolvedRecovered: unknown = await recovered
             if (resolvedRecovered && typeof resolvedRecovered === 'object' && 'url' in resolvedRecovered) {
               currentConfig = resolvedRecovered as InternalRequestConfig
               continue

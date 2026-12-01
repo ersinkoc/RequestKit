@@ -39,6 +39,7 @@ class CancelTokenImpl implements CancelTokenType {
    */
   throwIfRequested(): void {
     if (this.reason) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- axios-style API: the Cancel object itself is thrown
       throw this.reason
     }
   }
@@ -94,7 +95,8 @@ export function cancelTokenToAbortController(token: CancelTokenType): AbortContr
     controller.abort(token.reason)
   } else {
     // Wait for cancellation
-    token.promise.then((reason) => {
+    // The cancel promise never rejects
+    void token.promise.then((reason) => {
       controller.abort(reason)
     })
   }

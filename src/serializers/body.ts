@@ -35,14 +35,14 @@ export function objectToFormData(
       formData.append(fullKey, value)
     } else if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i++) {
-        const item = value[i]
+        const item: unknown = value[i]
         if (item instanceof File) {
           formData.append(`${fullKey}[${i}]`, item, item.name)
         } else if (item instanceof Blob) {
           formData.append(`${fullKey}[${i}]`, item)
         } else if (typeof item === 'object' && item !== null) {
           objectToFormData(
-            { [i]: item } as Record<string, unknown>,
+            { [i]: item },
             formData,
             fullKey
           )
@@ -53,6 +53,7 @@ export function objectToFormData(
     } else if (isPlainObject(value)) {
       objectToFormData(value, formData, fullKey)
     } else {
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- other values are sent as their string form, as before
       formData.append(fullKey, String(value))
     }
   }
@@ -78,6 +79,7 @@ export function objectToURLSearchParams(obj: Record<string, unknown>): URLSearch
         }
       }
     } else {
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- other values are sent as their string form, as before
       params.append(key, String(value))
     }
   }
@@ -169,14 +171,14 @@ export function serializeBody(
     // If content-type is urlencoded, use URLSearchParams
     if (contentType?.includes('application/x-www-form-urlencoded')) {
       return {
-        body: objectToURLSearchParams(options.form as Record<string, unknown>),
+        body: objectToURLSearchParams(options.form),
         contentType: 'application/x-www-form-urlencoded;charset=UTF-8',
       }
     }
 
     // Default to FormData
     return {
-      body: objectToFormData(options.form as Record<string, unknown>),
+      body: objectToFormData(options.form),
       contentType: undefined, // Let browser set boundary
     }
   }

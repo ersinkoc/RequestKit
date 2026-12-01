@@ -69,6 +69,7 @@ export function buildURL(url: string, params?: Record<string, unknown> | URLSear
       } else if (typeof value === 'object') {
         entries.push(`${encodeURIComponent(key)}=${encodeURIComponent(JSON.stringify(value))}`)
       } else {
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- objects are JSON-encoded above; only primitives (and functions) reach here
         entries.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
       }
     }

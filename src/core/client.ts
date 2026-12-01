@@ -13,7 +13,7 @@ import type {
   RequestError,
 } from '../types.js'
 import { deepMerge, deepClone } from '../utils/merge.js'
-import { createInterceptorManager, type InterceptorManagerImpl } from '../interceptors/manager.js'
+import { createInterceptorManager } from '../interceptors/manager.js'
 import { applyRequestInterceptors } from '../interceptors/request.js'
 import { applyResponseInterceptors, applyErrorInterceptors } from '../interceptors/response.js'
 import { mergeConfig, prepareRequest, executeFetch, DEFAULT_CONFIG } from './request.js'
@@ -78,7 +78,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
     try {
       internalConfig = await applyRequestInterceptors(
         internalConfig,
-        requestInterceptors as InterceptorManagerImpl<InternalRequestConfig>
+        requestInterceptors
       )
     } catch (error) {
       defaults.onError?.(error as RequestError)
@@ -87,7 +87,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
 
     // Interceptors may assign a plain object instead of a Headers instance
     if (!isHeaders(internalConfig.headers)) {
-      internalConfig.headers = normalizeHeaders(internalConfig.headers as HeadersInit | undefined)
+      internalConfig.headers = normalizeHeaders(internalConfig.headers)
     }
 
     // Caller-side cancellation: user signal, `cancelable` handle, cancel token
@@ -146,7 +146,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
           // Apply response interceptors
           response = await applyResponseInterceptors(
             response,
-            responseInterceptors as InterceptorManagerImpl<Response>,
+            responseInterceptors,
             attemptConfig
           )
 
@@ -168,7 +168,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
             error = createCancelError(callerSignal.reason, attemptConfig, fetchRequest)
           } else {
             error = createNetworkError(caught as Error, attemptConfig, fetchRequest)
-            if (isTimeoutAbortError(caught as Error)) {
+            if (isTimeoutAbortError(caught)) {
               error.code = 'ERR_TIMEOUT'
               if (timeout && timeout > 0) {
                 error.message = `Request timeout after ${timeout}ms`
@@ -181,7 +181,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
           // Error interceptors may recover with a Response or replace the error
           const recovered = await applyErrorInterceptors(
             error,
-            responseInterceptors as InterceptorManagerImpl<Response>,
+            responseInterceptors,
             attemptConfig
           )
           return await processResponse<T>(recovered, attemptConfig, fetchRequest)
@@ -223,7 +223,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
     const opts: RequestOptions = { ...options, method: 'POST' }
     if (body !== undefined) {
       if (isPlainObject(body)) {
-        opts.json = body as Record<string, unknown>
+        opts.json = body
       } else {
         opts.body = body as BodyInit
       }
@@ -235,7 +235,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
     const opts: RequestOptions = { ...options, method: 'PUT' }
     if (body !== undefined) {
       if (isPlainObject(body)) {
-        opts.json = body as Record<string, unknown>
+        opts.json = body
       } else {
         opts.body = body as BodyInit
       }
@@ -247,7 +247,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
     const opts: RequestOptions = { ...options, method: 'PATCH' }
     if (body !== undefined) {
       if (isPlainObject(body)) {
-        opts.json = body as Record<string, unknown>
+        opts.json = body
       } else {
         opts.body = body as BodyInit
       }
@@ -309,7 +309,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
 
   // Build and return client
   const client: RequestClient = {
-    request: request as RequestClient['request'],
+    request,
     get,
     post,
     put,

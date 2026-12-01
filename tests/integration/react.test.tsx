@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import React from 'react'
 import type { ReactNode } from 'react'
 import { RequestProvider } from '../../src/adapters/react/provider'
 import { useClient } from '../../src/adapters/react/hooks/useClient'
@@ -109,7 +108,7 @@ describe('React Integration', () => {
         }
       })
 
-      expect(result.current.error).toBeDefined()
+      expect(result.current.error).toBeTruthy()
       expect(result.current.error?.status).toBe(404)
     })
 
@@ -404,7 +403,7 @@ describe('React Integration', () => {
       const wrapper = createWrapper()
       const { result } = renderHook(
         () => useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
-          (cursor) => `/items?cursor=${cursor || ''}`,
+          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
           { getNextPageParam: (page) => page.nextCursor }
         ),
         { wrapper }
@@ -435,7 +434,7 @@ describe('React Integration', () => {
       const wrapper = createWrapper()
       const { result } = renderHook(
         () => useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
-          (cursor) => `/items?cursor=${cursor || ''}`,
+          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
           { getNextPageParam: (page) => page.nextCursor }
         ),
         { wrapper }
@@ -526,7 +525,7 @@ describe('React Integration', () => {
       )
 
       await waitFor(() => {
-        expect(result.current.error).toBeDefined()
+        expect(result.current.error).toBeTruthy()
       })
 
       expect(onError).toHaveBeenCalled()
@@ -568,7 +567,7 @@ describe('React Integration', () => {
       const wrapper = createWrapper()
       const { result } = renderHook(
         () => useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
-          (cursor) => `/items?cursor=${cursor || ''}`,
+          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
           { getNextPageParam: (page) => page.nextCursor }
         ),
         { wrapper }
@@ -583,7 +582,7 @@ describe('React Integration', () => {
 
       // Start fetching
       act(() => {
-        result.current.fetchNextPage()
+        void result.current.fetchNextPage()
       })
 
       // Try to fetch again - should be blocked
@@ -611,7 +610,7 @@ describe('React Integration', () => {
       const wrapper = createWrapper()
       const { result } = renderHook(
         () => useInfiniteQuery<{ items: number[]; previousCursor?: string }>(
-          (cursor) => `/items?cursor=${cursor || ''}`,
+          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
           {
             getNextPageParam: () => undefined,
             getPreviousPageParam: (page) => page.previousCursor,
@@ -641,7 +640,7 @@ describe('React Integration', () => {
       const wrapper = createWrapper()
       const { result } = renderHook(
         () => useInfiniteQuery<{ items: number[]; previousCursor?: string }>(
-          (cursor) => `/items?cursor=${cursor || ''}`,
+          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
           {
             getNextPageParam: () => undefined,
             getPreviousPageParam: (page) => page.previousCursor,
@@ -659,7 +658,7 @@ describe('React Integration', () => {
 
       // Start fetching
       act(() => {
-        result.current.fetchPreviousPage()
+        void result.current.fetchPreviousPage()
       })
 
       // Try to fetch again - should be blocked
@@ -707,7 +706,7 @@ describe('React Integration', () => {
       )
 
       await waitFor(() => {
-        expect(result.current.error).toBeDefined()
+        expect(result.current.error).toBeTruthy()
       })
 
       expect(onError).toHaveBeenCalled()
@@ -779,7 +778,7 @@ describe('React Integration', () => {
 
       // Trigger refetch and check isFetching
       act(() => {
-        result.current.refetch()
+        void result.current.refetch()
       })
 
       expect(result.current.isFetching).toBe(true)

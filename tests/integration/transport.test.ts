@@ -10,10 +10,10 @@ function waitForAbort(request: Request): Promise<Response> {
   const { signal } = request
   return new Promise((_, reject) => {
     if (signal.aborted) {
-      reject(signal.reason)
+      reject(signal.reason as unknown)
       return
     }
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    signal.addEventListener('abort', () => reject(signal.reason as unknown), { once: true })
   })
 }
 

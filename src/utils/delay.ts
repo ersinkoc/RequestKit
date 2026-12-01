@@ -16,6 +16,7 @@ export function delay(ms: number): Promise<void> {
 export function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards the signal's own abort reason, like fetch does
       reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
       return
     }
@@ -27,6 +28,7 @@ export function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> 
 
     const onAbort = () => {
       clearTimeout(timeoutId)
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards the signal's own abort reason, like fetch does
       reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'))
     }
 

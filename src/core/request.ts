@@ -53,7 +53,7 @@ export function buildFullURL(config: InternalRequestConfig): string {
   // Add query params
   if (config.params) {
     const serializedParams = applyParamsSerializer(
-      config.params as Record<string, unknown>,
+      config.params,
       config.paramsSerializer
     )
     url = buildURL(url, serializedParams)
@@ -121,7 +121,7 @@ export function mergeConfig(
 export function prepareRequest(config: InternalRequestConfig): Request {
   // Interceptors may assign a plain object (or array) instead of Headers.
   if (!isHeaders(config.headers)) {
-    config.headers = normalizeHeaders(config.headers as HeadersInit | undefined)
+    config.headers = normalizeHeaders(config.headers)
   }
 
   // Build full URL

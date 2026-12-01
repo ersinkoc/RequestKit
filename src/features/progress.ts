@@ -55,7 +55,7 @@ export function trackDownloadProgress(
     },
 
     cancel(reason) {
-      reader.cancel(reason)
+      void reader.cancel(reason)
     },
   })
 
@@ -80,6 +80,7 @@ export function createProgressStream(
   const reader = body.getReader()
 
   return new ReadableStream({
+    // eslint-disable-next-line @typescript-eslint/require-await -- async on purpose: a throwing onProgress errors the stream instead of throwing from the constructor
     async start() {
       // Initial progress
       onProgress(createProgress(0, total))
@@ -105,7 +106,7 @@ export function createProgressStream(
     },
 
     cancel(reason) {
-      reader.cancel(reason)
+      void reader.cancel(reason)
     },
   })
 }

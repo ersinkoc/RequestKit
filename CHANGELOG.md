@@ -7,7 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- `typesVersions` for TypeScript projects with `moduleResolution: "node"`
+  (node10), which ignores `exports`: `@oxog/requestkit/react` now resolves to
+  its type declarations there.
+
+### Changed
+
+- `@types/react` (`>=17.0.0`) is declared as an optional peer dependency: the
+  declarations of `@oxog/requestkit/react` import `react`, so TypeScript users of
+  the React adapter need it. npm does not install optional peers; the runtime is
+  unchanged.
+- `engines.node` is written as `>=18` (was `>=18.0.0`; same range).
+- Type declarations: `getNextPageParam` / `getPreviousPageParam` of
+  `UseInfiniteQueryOptions` return `unknown` instead of `unknown | undefined`
+  (the same type).
+- Tooling: adopted oxog-standard (ESLint 10 with typescript-eslint type-checked
+  rules, TypeScript 5.9, tsup 8.5, publint and Are The Types Wrong in
+  `test:package`, managed CI and tag-triggered npm Trusted Publishing; `rimraf`
+  is no longer a dev dependency). Lint fixes in the sources do not change
+  behaviour: fire-and-forget promises in the React hooks, the progress streams
+  and `CancelToken` are marked with `void`, and redundant type assertions were
+  removed.
 
 ## [1.2.1] - 2026-12-01
 

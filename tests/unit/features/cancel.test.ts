@@ -77,6 +77,7 @@ describe('Cancel Utilities', () => {
       const source = CancelToken.source()
       source.cancel('Custom message')
 
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Cancel implements toString(); the test checks it
       expect(source.token.reason?.toString()).toBe('Custom message')
     })
 
@@ -84,6 +85,7 @@ describe('Cancel Utilities', () => {
       const source = CancelToken.source()
       source.cancel()
 
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Cancel implements toString(); the test checks it
       expect(source.token.reason?.toString()).toBe('Request canceled')
     })
   })

@@ -38,8 +38,8 @@ describe('Response Utilities', () => {
       const data = await parseResponse<Blob>(response, 'blob')
       // JSDOM's Blob class differs from native, check by duck typing
       expect(data).toBeDefined()
-      expect(typeof (data as Blob).size).toBe('number')
-      expect(typeof (data as Blob).type).toBe('string')
+      expect(typeof (data).size).toBe('number')
+      expect(typeof (data).type).toBe('string')
     })
 
     it('should parse arrayBuffer response', async () => {

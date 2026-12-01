@@ -33,8 +33,8 @@ export function deepMerge<T>(
       if (isPlainObject(sourceValue) && isPlainObject(targetValue)) {
         // Deep merge objects
         result[key] = deepMerge(
-          targetValue as Record<string, unknown>,
-          sourceValue as Record<string, unknown>
+          targetValue,
+          sourceValue
         )
       } else if (sourceValue !== undefined) {
         // Replace value (arrays are replaced, not merged)

@@ -8,7 +8,7 @@ import {
   DEFAULT_RETRY_CONFIG,
 } from '../../../src/features/retry'
 import { createError } from '../../../src/core/error'
-import type { InternalRequestConfig, RequestError } from '../../../src/types'
+import type { InternalRequestConfig } from '../../../src/types'
 
 const mockConfig: InternalRequestConfig = {
   url: '/test',
@@ -111,7 +111,7 @@ describe('Retry Utilities', () => {
 
     it('should return false for non-retryable status codes', () => {
       const config = { ...DEFAULT_RETRY_CONFIG, limit: 3, statusCodes: [500, 502, 503] }
-      const error = createError('Bad request', mockConfig, 'ERR_BAD_REQUEST') as RequestError
+      const error = createError('Bad request', mockConfig, 'ERR_BAD_REQUEST')
       error.status = 400
 
       expect(shouldRetry(error, 1, config, 'GET')).toBe(false)
@@ -126,7 +126,7 @@ describe('Retry Utilities', () => {
 
     it('should return true for valid retry', () => {
       const config = { ...DEFAULT_RETRY_CONFIG, limit: 3, statusCodes: [500] }
-      const error = createError('Server error', mockConfig, 'ERR_BAD_RESPONSE') as RequestError
+      const error = createError('Server error', mockConfig, 'ERR_BAD_RESPONSE')
       error.status = 500
 
       expect(shouldRetry(error, 1, config, 'GET')).toBe(true)

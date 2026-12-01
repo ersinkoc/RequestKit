@@ -42,7 +42,7 @@ export async function applyResponseInterceptors(
 
           // If rejected returns a promise, wait for it
           if (recovered instanceof Promise) {
-            const resolvedRecovered = await recovered
+            const resolvedRecovered: unknown = await recovered
             if (resolvedRecovered instanceof Response) {
               currentResponse = resolvedRecovered
               continue
@@ -70,7 +70,7 @@ export async function applyErrorInterceptors(
   error: RequestError,
   manager: InterceptorManagerImpl<Response>,
   config: InternalRequestConfig
-): Promise<Response | never> {
+): Promise<Response> {
   const handlers = manager.getHandlers().slice().reverse()
 
   for (const handler of handlers) {
@@ -85,7 +85,7 @@ export async function applyErrorInterceptors(
 
         // If rejected returns a promise, wait for it
         if (recovered instanceof Promise) {
-          const resolvedRecovered = await recovered
+          const resolvedRecovered: unknown = await recovered
           if (resolvedRecovered instanceof Response) {
             return resolvedRecovered
           }
