@@ -1,6 +1,6 @@
 import CodeBlock from '../../components/CodeBlock'
 
-const basicError = `import { createClient, RequestError, isRequestError } from '@oxog/requestkit'
+const basicError = `import { createClient, isRequestError } from '@oxog/requestkit'
 
 const api = createClient({ baseURL: 'https://api.example.com' })
 
@@ -9,40 +9,40 @@ try {
 } catch (error) {
   if (isRequestError(error)) {
     console.log('Status:', error.status)      // 404
-    console.log('Message:', error.message)    // "Not Found"
+    console.log('Message:', error.message)    // "Request failed with status 404: Not Found"
+    console.log('Code:', error.code)          // "ERR_BAD_REQUEST"
     console.log('URL:', error.config.url)     // "/users/999"
-    console.log('Data:', error.data)          // Server response body
+    console.log('Data:', error.data)          // Parsed response body
   }
 }`
 
 const errorInterface = `interface RequestError extends Error {
-  // Error message
+  name: 'RequestError'
   message: string
 
-  // HTTP status code (undefined for network errors)
+  // HTTP status (undefined for network errors, timeouts and cancellations)
   status?: number
+  statusText?: string
 
-  // Server response data
+  // Parsed response body
   data?: unknown
 
-  // Original request configuration
-  config: RequestOptions
-
-  // Original Response object (if available)
-  response?: Response
-
   // Error code for categorization
-  code?: string
+  code?: 'ERR_NETWORK' | 'ERR_TIMEOUT' | 'ERR_CANCELED' | 'ERR_BAD_REQUEST' | 'ERR_BAD_RESPONSE'
+
+  // Not enumerable, so console.log(error) does not print request headers
+  config: InternalRequestConfig
+  request?: Request
+  response?: Response
 }`
 
-const errorCodes = `// Error codes for different failure types
-const ERROR_CODES = {
-  ERR_NETWORK: 'ERR_NETWORK',           // Network failure
-  ERR_TIMEOUT: 'ERR_TIMEOUT',           // Request timeout
-  ERR_CANCELED: 'ERR_CANCELED',         // Request was canceled
-  ERR_BAD_REQUEST: 'ERR_BAD_REQUEST',   // 4xx client error
-  ERR_SERVER: 'ERR_SERVER',             // 5xx server error
-}
+const errorCodes = `import { isRequestError } from '@oxog/requestkit'
+
+// ERR_NETWORK      - network failure (no response)
+// ERR_TIMEOUT      - the attempt exceeded \`timeout\`
+// ERR_CANCELED     - canceled by the caller (signal, cancel token, cancel())
+// ERR_BAD_REQUEST  - 4xx response, or an invalid request/config/interceptor error
+// ERR_BAD_RESPONSE - 5xx response
 
 try {
   await api.get('/data')
@@ -61,12 +61,14 @@ try {
       case 'ERR_BAD_REQUEST':
         console.log('Client error:', error.status)
         break
-      case 'ERR_SERVER':
+      case 'ERR_BAD_RESPONSE':
         console.log('Server error:', error.status)
         break
     }
   }
-}`
+}
+
+// Helpers: isNetworkError, isTimeoutError, isCancelError, isClientError, isServerError`
 
 const statusValidation = `const api = createClient({
   baseURL: 'https://api.example.com',
@@ -83,43 +85,43 @@ const permissiveApi = createClient({
   validateStatus: (status) => status >= 200 && status < 400,
 })`
 
-const globalErrorHandler = `// Handle errors globally with interceptors
+const globalErrorHandler = `// Handle errors globally with a response error interceptor
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (isRequestError(error)) {
-      // Log all errors
-      console.error(\`API Error: \${error.status} \${error.config.url}\`)
+    // error is a RequestError
+    console.error(\`API Error: \${error.status ?? error.code} \${error.config.url}\`)
 
-      // Handle specific status codes
-      switch (error.status) {
-        case 401:
-          // Redirect to login
-          window.location.href = '/login'
-          break
-        case 403:
-          // Show forbidden message
-          showToast('You do not have permission')
-          break
-        case 404:
-          // Show not found
-          showToast('Resource not found')
-          break
-        case 429:
-          // Rate limited
-          showToast('Too many requests, please slow down')
-          break
-        case 500:
-        case 502:
-        case 503:
-          // Server error
-          showToast('Server error, please try again later')
-          break
-      }
+    // Handle specific status codes
+    switch (error.status) {
+      case 401:
+        // Redirect to login
+        window.location.href = '/login'
+        break
+      case 403:
+        showToast('You do not have permission')
+        break
+      case 404:
+        showToast('Resource not found')
+        break
+      case 429:
+        showToast('Too many requests, please slow down')
+        break
+      case 500:
+      case 502:
+      case 503:
+        showToast('Server error, please try again later')
+        break
     }
     return Promise.reject(error)
   }
-)`
+)
+
+// Or use the onError hook, called for every failed attempt
+const logged = createClient({
+  baseURL: 'https://api.example.com',
+  onError: (error) => console.error(error.code, error.message),
+})`
 
 const typedErrors = `interface ApiError {
   code: string
@@ -145,18 +147,18 @@ try {
 
 const timeoutError = `const api = createClient({
   baseURL: 'https://api.example.com',
-  timeout: 5000, // 5 second timeout
+  timeout: 5000, // 5 seconds per attempt, including reading the body
 })
 
 try {
   await api.get('/slow-endpoint')
 } catch (error) {
   if (isRequestError(error) && error.code === 'ERR_TIMEOUT') {
-    console.log('Request timed out after 5 seconds')
+    console.log(error.message) // "Request timeout after 5000ms"
   }
 }`
 
-const cancelError = `import { CancelToken } from '@oxog/requestkit'
+const cancelError = `import { CancelToken, isCancelError } from '@oxog/requestkit'
 
 const source = CancelToken.source()
 
@@ -166,8 +168,8 @@ setTimeout(() => source.cancel('User navigated away'), 1000)
 try {
   await api.get('/data', { cancelToken: source.token })
 } catch (error) {
-  if (isRequestError(error) && error.code === 'ERR_CANCELED') {
-    console.log('Request canceled:', error.message)
+  if (isCancelError(error)) {
+    console.log((error as Error).message) // "User navigated away"
     // Don't show error to user for intentional cancellation
   }
 }`
@@ -190,7 +192,7 @@ function UserProfile({ userId }: { userId: string }) {
     return <ErrorMessage error={error} />
   }
 
-  return <UserCard user={data} />
+  return data ? <UserCard user={data} /> : null
 }`
 
 export default function ErrorHandling() {
@@ -237,7 +239,7 @@ export default function ErrorHandling() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Global Error Handler</h2>
         <p className="mt-4 text-slate-400">
-          Handle all errors in one place with interceptors:
+          Handle all errors in one place with a response error interceptor or the <code className="text-primary-400">onError</code> hook:
         </p>
         <CodeBlock code={globalErrorHandler} language="typescript" />
       </section>

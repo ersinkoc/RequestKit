@@ -5,29 +5,44 @@ const basicRetry = `import { createClient } from '@oxog/requestkit'
 const api = createClient({
   baseURL: 'https://api.example.com',
   retry: {
-    limit: 3,        // Maximum number of retry attempts
-    delay: 1000,     // Initial delay between retries (ms)
+    limit: 3,    // Up to 3 retries (4 attempts in total)
+    delay: 1000, // Initial delay between retries (ms)
   },
-})`
+})
+
+// Shorthand: retry: 3 is the same as { limit: 3 }
+const simple = createClient({ baseURL: 'https://api.example.com', retry: 3 })`
 
 const retryConfig = `interface RetryConfig {
-  // Maximum number of retry attempts
+  // Number of retries after the first attempt (default: 0)
   limit: number
 
-  // Initial delay between retries in milliseconds
-  delay: number
+  // Initial delay between retries in milliseconds (default: 1000)
+  delay?: number
 
-  // Backoff strategy: 'linear' or 'exponential'
-  // linear: delay stays constant (1000, 1000, 1000)
-  // exponential: delay doubles each time (1000, 2000, 4000)
+  // Backoff strategy (default: 'exponential')
+  // linear: delay x n        (1000, 2000, 3000)
+  // exponential: delay x 2^(n-1) (1000, 2000, 4000)
   backoff?: 'linear' | 'exponential'
 
-  // HTTP status codes that should trigger a retry
-  // Default: [408, 429, 500, 502, 503, 504]
-  retryOn?: number[]
-
-  // Maximum delay between retries (caps exponential growth)
+  // Maximum delay; also caps a server's Retry-After (default: 30000)
   maxDelay?: number
+
+  // Randomize each delay between 0 and the computed value (default: false)
+  jitter?: boolean
+
+  // Methods that may be retried (default: GET, HEAD, OPTIONS, PUT, DELETE)
+  methods?: HttpMethod[]
+
+  // Status codes to retry (default: [408, 429, 500, 502, 503, 504])
+  statusCodes?: number[]
+  retryOn?: number[] // alias of statusCodes
+
+  // Extra check before each retry
+  retryCondition?: (error: RequestError) => boolean
+
+  // Called before each retry (attempt starts at 1)
+  onRetry?: (attempt: number, error: RequestError, config: InternalRequestConfig) => void
 }`
 
 const exponentialBackoff = `const api = createClient({
@@ -39,7 +54,7 @@ const exponentialBackoff = `const api = createClient({
   },
 })
 
-// Retry delays: 1000ms, 2000ms, 4000ms, 8000ms, 16000ms`
+// Up to 6 attempts; delays before retries: 1000ms, 2000ms, 4000ms, 8000ms, 16000ms`
 
 const linearBackoff = `const api = createClient({
   baseURL: 'https://api.example.com',
@@ -50,19 +65,26 @@ const linearBackoff = `const api = createClient({
   },
 })
 
-// Retry delays: 2000ms, 2000ms, 2000ms`
+// Delays before retries: 2000ms, 4000ms, 6000ms`
 
 const customRetryOn = `const api = createClient({
   baseURL: 'https://api.example.com',
   retry: {
     limit: 3,
     delay: 1000,
-    // Only retry on these status codes
-    retryOn: [429, 503, 504],
+    // Only retry on these status codes (retryOn is an alias)
+    statusCodes: [429, 503, 504],
+    // Also retry POST (make sure the endpoint is idempotent!)
+    methods: ['GET', 'POST'],
+    // Extra condition, checked before each retry
+    retryCondition: (error) => !error.config.url.startsWith('/payments'),
+    onRetry: (attempt, error) => {
+      console.log(\`Retry #\${attempt} after \${error.status ?? error.code}\`)
+    },
   },
 })
 
-// Default retryOn includes:
+// Default status codes:
 // 408 - Request Timeout
 // 429 - Too Many Requests
 // 500 - Internal Server Error
@@ -79,7 +101,7 @@ const perRequestRetry = `const api = createClient({
   },
 })
 
-// Override retry for specific request
+// Override retry for a specific request (merged with the client config)
 const data = await api.get('/important-data', {
   retry: {
     limit: 5,
@@ -88,9 +110,9 @@ const data = await api.get('/important-data', {
   },
 })
 
-// Disable retry for specific request
+// Disable retry for a specific request
 const quickCheck = await api.get('/health', {
-  retry: { limit: 0 },
+  retry: 0,
 })`
 
 const maxDelay = `const api = createClient({
@@ -99,12 +121,12 @@ const maxDelay = `const api = createClient({
     limit: 10,
     delay: 1000,
     backoff: 'exponential',
-    maxDelay: 30000, // Cap delay at 30 seconds
+    maxDelay: 10000, // Cap delay at 10 seconds (default: 30000)
   },
 })
 
-// Without maxDelay: 1s, 2s, 4s, 8s, 16s, 32s, 64s, 128s, 256s, 512s
-// With maxDelay=30s: 1s, 2s, 4s, 8s, 16s, 30s, 30s, 30s, 30s, 30s`
+// Uncapped:         1s, 2s, 4s, 8s, 16s, 32s, 64s, 128s, 256s, 512s
+// With maxDelay 10s: 1s, 2s, 4s, 8s, 10s, 10s, 10s, 10s, 10s, 10s`
 
 const rateLimiting = `const api = createClient({
   baseURL: 'https://api.example.com',
@@ -112,19 +134,18 @@ const rateLimiting = `const api = createClient({
     limit: 5,
     delay: 1000,
     backoff: 'exponential',
-    retryOn: [429], // Rate limit responses
+    statusCodes: [429], // Rate limit responses
   },
 })
 
-// The 429 status with Retry-After header will be respected
-// if the server sends one`
+// A Retry-After header (seconds or HTTP date) replaces the computed delay,
+// capped by maxDelay`
 
-const networkErrors = `// Network errors (no response) are automatically retried
+const networkErrors = `// Network errors (no response) and timeouts are retried for the allowed methods.
 // This includes:
-// - Connection refused
+// - Connection refused / reset
 // - DNS resolution failures
-// - Network timeouts
-// - Connection reset
+// - Per-attempt timeouts (ERR_TIMEOUT)
 
 const api = createClient({
   baseURL: 'https://api.example.com',
@@ -133,11 +154,11 @@ const api = createClient({
     delay: 2000,
     backoff: 'exponential',
   },
-  timeout: 5000,
+  timeout: 5000, // applies to each attempt
 })
 
-// If the request times out or network fails,
-// it will be retried according to the config`
+// Not retried: other 4xx responses, cancellations (ERR_CANCELED),
+// interceptor/config errors, and requests with a ReadableStream body`
 
 export default function RetryLogic() {
   return (
@@ -175,7 +196,7 @@ export default function RetryLogic() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Linear Backoff</h2>
         <p className="mt-4 text-slate-400">
-          Linear backoff uses a constant delay between retries:
+          Linear backoff grows the delay by the initial delay each time:
         </p>
         <CodeBlock code={linearBackoff} language="typescript" />
       </section>
@@ -183,7 +204,7 @@ export default function RetryLogic() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Custom Retry Conditions</h2>
         <p className="mt-4 text-slate-400">
-          Specify which HTTP status codes should trigger a retry:
+          Choose which status codes and methods are retried, and add your own condition:
         </p>
         <CodeBlock code={customRetryOn} language="typescript" />
       </section>
@@ -215,7 +236,7 @@ export default function RetryLogic() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Network Errors</h2>
         <p className="mt-4 text-slate-400">
-          Network errors are automatically retried:
+          Network errors and timeouts are retried when retries are enabled:
         </p>
         <CodeBlock code={networkErrors} language="typescript" />
       </section>

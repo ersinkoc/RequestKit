@@ -96,7 +96,8 @@ try {
     <div className="p-8">
       <h1 className="text-3xl font-bold text-white">Playground</h1>
       <p className="mt-4 text-slate-400">
-        Try RequestKit patterns directly in your browser using the JSONPlaceholder API.
+        Run the plain fetch calls that RequestKit wraps directly in your browser against the
+        JSONPlaceholder API, then compare them with the RequestKit version below.
       </p>
 
       <div className="mt-8 flex flex-wrap gap-2">
@@ -171,14 +172,17 @@ const user = await response.json()`}
           <div>
             <h3 className="mb-2 text-lg font-medium text-white">With RequestKit</h3>
             <CodeBlock
-              code={`const api = createClient({
+              code={`import { createClient } from '@oxog/requestkit'
+
+const api = createClient({
   baseURL: 'https://api.example.com',
   headers: {
     'Authorization': 'Bearer token',
   },
 })
 
-const user = await api.get('/users/1')`}
+const user = await api.get<User>('/users/1')
+// non-2xx responses reject with a RequestError`}
               language="typescript"
             />
           </div>

@@ -1,6 +1,7 @@
 import CodeBlock from '../../components/CodeBlock'
 
-const providerSetup = `import { createClient, RequestProvider } from '@oxog/requestkit/react'
+const providerSetup = `import { createClient } from '@oxog/requestkit'
+import { RequestProvider } from '@oxog/requestkit/react'
 
 const client = createClient({
   baseURL: 'https://api.example.com',
@@ -41,26 +42,35 @@ function UserList() {
 }`
 
 const useQueryOptions = `// Conditional fetching
-const { data } = useQuery<User>(\`/users/\${userId}\`, {
+const { data: user } = useQuery<User>(\`/users/\${userId}\`, {
   enabled: !!userId, // Only fetch when userId exists
 })
 
-// URL function (useful for conditional queries)
-const { data } = useQuery<User>(() => userId ? \`/users/\${userId}\` : null)
+// URL function: returning null skips the request
+const { data: maybeUser } = useQuery<User>(() => (userId ? \`/users/\${userId}\` : null))
 
-// Custom fetch options
-const { data } = useQuery<User[]>('/users', {
+// Any request option (params, headers, timeout, ...)
+const { data: admins } = useQuery<User[]>('/users', {
   params: { role: 'admin' },
   headers: { 'X-Custom': 'value' },
 })
 
+// Refetching and retries
+const { data: live } = useQuery<User[]>('/users', {
+  staleTime: 30_000,          // stale data is refetched on focus/reconnect
+  refetchOnWindowFocus: true,
+  refetchInterval: 60_000,    // polling
+  retry: 2,                   // retry a failed query twice
+})
+
 // Callbacks
-const { data } = useQuery<User[]>('/users', {
+const { data: withCallbacks } = useQuery<User[]>('/users', {
   onSuccess: (data) => console.log('Fetched:', data.length),
-  onError: (error) => console.error('Failed:', error),
+  onError: (error) => console.error('Failed:', error.message),
 })`
 
-const useMutationBasic = `import { useMutation } from '@oxog/requestkit/react'
+const useMutationBasic = `import type { FormEvent } from 'react'
+import { useClient, useMutation } from '@oxog/requestkit/react'
 
 interface CreateUserInput {
   name: string
@@ -68,26 +78,25 @@ interface CreateUserInput {
 }
 
 function CreateUserForm() {
+  const client = useClient()
   const { mutate, mutateAsync, loading, error, data } = useMutation<User, CreateUserInput>(
-    (input) => client.post('/users', input)
+    (input) => client.post<User>('/users', input)
   )
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const formData = new FormData(e.target as HTMLFormElement)
-
-    // Option 1: Fire and forget
-    mutate({
+    const formData = new FormData(e.currentTarget)
+    const input = {
       name: formData.get('name') as string,
       email: formData.get('email') as string,
-    })
+    }
 
-    // Option 2: Await result
+    // Option 1: Fire and forget (errors end up in \`error\`)
+    mutate(input)
+
+    // Option 2: Await the result
     try {
-      const user = await mutateAsync({
-        name: formData.get('name') as string,
-        email: formData.get('email') as string,
-      })
+      const user = await mutateAsync(input)
       console.log('Created:', user)
     } catch (err) {
       console.error('Failed:', err)
@@ -102,20 +111,23 @@ function CreateUserForm() {
         {loading ? 'Creating...' : 'Create User'}
       </button>
       {error && <div>Error: {error.message}</div>}
+      {data && <div>Created {data.name}</div>}
     </form>
   )
 }`
 
-const useMutationOptions = `const { mutate } = useMutation<User, CreateUserInput>(
-  (input) => client.post('/users', input),
+const useMutationOptions = `const { refetch } = useQuery<User[]>('/users')
+
+const { mutate } = useMutation<User, CreateUserInput>(
+  (input) => client.post<User>('/users', input),
   {
     onSuccess: (data, variables) => {
       console.log('Created user:', data.name)
-      // Invalidate and refetch
-      queryClient.invalidateQueries('/users')
+      // No shared cache: refetch the queries that changed
+      refetch()
     },
     onError: (error, variables) => {
-      console.error('Failed to create:', variables.name)
+      console.error('Failed to create:', variables.name, error.message)
     },
     onSettled: (data, error, variables) => {
       // Called regardless of success or error
@@ -140,11 +152,15 @@ function InfiniteUserList() {
     isFetchingNextPage,
     fetchNextPage,
   } = useInfiniteQuery<Page>(
-    (cursor) => \`/users?cursor=\${cursor || ''}\`,
+    // The first page is requested with an undefined cursor
+    (cursor) => (cursor === undefined ? '/users' : \`/users?cursor=\${cursor}\`),
     {
       getNextPageParam: (lastPage) => lastPage.nextCursor,
     }
   )
+
+  if (loading) return <div>Loading...</div>
+  if (error) return <div>Error: {error.message}</div>
 
   return (
     <div>
@@ -172,16 +188,18 @@ const useRequestBasic = `import { useRequest } from '@oxog/requestkit/react'
 
 function DataFetcher() {
   // Manual mode - doesn't fetch automatically
-  const { data, loading, execute, reset } = useRequest<User>(
+  const { data, loading, error, execute, reset } = useRequest<User>(
     '/users/1',
     { manual: true }
   )
 
   return (
     <div>
+      {/* execute() accepts per-call request options */}
       <button onClick={() => execute()}>Fetch User</button>
       <button onClick={() => reset()}>Reset</button>
       {loading && <div>Loading...</div>}
+      {error && <div>Error: {error.message}</div>}
       {data && <div>{data.name}</div>}
     </div>
   )
@@ -190,7 +208,7 @@ function DataFetcher() {
 const useClientHook = `import { useClient } from '@oxog/requestkit/react'
 
 function CustomFetcher() {
-  const client = useClient()
+  const client = useClient() // throws outside a RequestProvider
 
   const handleClick = async () => {
     // Direct access to client methods
@@ -201,7 +219,7 @@ function CustomFetcher() {
   return <button onClick={handleClick}>Fetch</button>
 }`
 
-const typeSafeHooks = `// All hooks are fully typed
+const typeSafeHooks = `// All hooks are typed through their type parameters
 
 interface User {
   id: number
@@ -213,35 +231,42 @@ interface CreateUserInput {
   email: string
 }
 
-// useQuery returns typed data
-const { data } = useQuery<User[]>('/users')
-// data is User[] | undefined
-
-// useMutation is typed for both input and output
-const { mutate } = useMutation<User, CreateUserInput>(
-  (input) => client.post('/users', input)
-)
-// mutate accepts CreateUserInput, returns User
-
-// useInfiniteQuery with typed pages
 interface Page {
   items: User[]
   nextCursor?: string
 }
 
-const { data } = useInfiniteQuery<Page>(
-  (cursor) => \`/users?cursor=\${cursor}\`,
-  { getNextPageParam: (page) => page.nextCursor }
-)
-// data is Page[] | undefined`
+function TypedHooks() {
+  const client = useClient()
+
+  // useQuery returns typed data
+  const { data: users } = useQuery<User[]>('/users')
+  // users is User[] | undefined
+
+  // useMutation is typed for both input and output
+  const { mutate } = useMutation<User, CreateUserInput>(
+    (input) => client.post<User>('/users', input)
+  )
+  // mutate accepts CreateUserInput; data is User | undefined
+
+  // useInfiniteQuery with typed pages
+  const { data: pages } = useInfiniteQuery<Page>(
+    (cursor) => (cursor === undefined ? '/users' : \`/users?cursor=\${cursor}\`),
+    { getNextPageParam: (page) => page.nextCursor }
+  )
+  // pages is Page[] | undefined
+
+  return null
+}`
 
 export default function ReactHooks() {
   return (
     <div className="p-8">
       <h1 className="text-3xl font-bold text-white">React Hooks</h1>
       <p className="mt-4 text-slate-400">
-        RequestKit provides React hooks for easy data fetching with automatic loading states,
-        error handling, and TypeScript support.
+        <code className="text-primary-400">@oxog/requestkit/react</code> provides hooks with loading states,
+        error handling, and TypeScript support. Hooks read the client from <code className="text-primary-400">RequestProvider</code>;
+        there is no shared query cache.
       </p>
 
       <section className="mt-12">
@@ -255,7 +280,7 @@ export default function ReactHooks() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">useQuery</h2>
         <p className="mt-4 text-slate-400">
-          Fetch data on component mount with automatic refetching:
+          Fetch data when the component mounts. Refetching on window focus, reconnect or an interval is opt-in:
         </p>
         <CodeBlock code={useQueryBasic} language="tsx" />
         <h3 className="mt-8 text-xl font-semibold text-white">Options</h3>

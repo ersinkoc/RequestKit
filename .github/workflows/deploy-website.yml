@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'website/**'
+      - '.github/workflows/deploy-website.yml'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +39,10 @@ jobs:
       - name: Build website
         working-directory: website
         run: npm run build
+
+      - name: Add SPA fallback for client-side routes
+        # GitHub Pages has no rewrites: serve the app for deep links such as /docs/getting-started
+        run: cp website/dist/index.html website/dist/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

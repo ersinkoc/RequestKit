@@ -69,7 +69,7 @@ export default function Layout() {
             </button>
 
             <a
-              href="https://github.com/ersinkoc/requestkit"
+              href="https://github.com/ersinkoc/RequestKit"
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
@@ -160,7 +160,7 @@ export default function Layout() {
           <p>MIT License - {new Date().getFullYear()} Ersin KOC</p>
           <p className="mt-2">
             <a
-              href="https://github.com/ersinkoc/requestkit"
+              href="https://github.com/ersinkoc/RequestKit"
               className="text-primary-500 hover:underline"
             >
               GitHub

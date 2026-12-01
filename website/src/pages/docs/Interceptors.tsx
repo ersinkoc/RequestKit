@@ -4,28 +4,28 @@ const basicInterceptors = `import { createClient } from '@oxog/requestkit'
 
 const api = createClient({ baseURL: 'https://api.example.com' })
 
-// Request interceptor
+// Request interceptor: receives the request config (headers is a Headers instance)
 api.interceptors.request.use(
   (config) => {
-    // Modify config before request is sent
+    // Modify config before the request is sent
     console.log('Request:', config.method, config.url)
     return config
   },
   (error) => {
-    // Handle request errors
+    // Called when an earlier request interceptor threw
     return Promise.reject(error)
   }
 )
 
-// Response interceptor
+// Response interceptor: receives the native fetch Response
 api.interceptors.response.use(
   (response) => {
-    // Handle successful response
+    // Runs before the status is validated, so it also sees 4xx/5xx responses
     console.log('Response:', response.status)
     return response
   },
   (error) => {
-    // Handle response errors
+    // Receives a RequestError: rejected status, network error, timeout, cancel
     console.error('Error:', error.message)
     return Promise.reject(error)
   }
@@ -36,137 +36,115 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem('accessToken')
 
   if (token) {
-    config.headers = {
-      ...config.headers,
-      Authorization: \`Bearer \${token}\`,
-    }
+    // Mutate the Headers instance; replacing it would drop the default headers
+    config.headers.set('Authorization', \`Bearer \${token}\`)
   }
 
   return config
 })`
 
-const refreshToken = `// Token refresh interceptor
-let isRefreshing = false
-let failedQueue: Array<{
-  resolve: (token: string) => void
-  reject: (error: Error) => void
-}> = []
+const refreshToken = `import { createClient } from '@oxog/requestkit'
 
-const processQueue = (error: Error | null, token: string | null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error)
-    } else {
-      prom.resolve(token!)
-    }
-  })
-  failedQueue = []
+const api = createClient({ baseURL: 'https://api.example.com' })
+// The refresh call uses a separate client, so it skips the interceptors below
+const auth = createClient({ baseURL: 'https://api.example.com' })
+
+let refreshing: Promise<string> | null = null
+
+// Concurrent 401s share one refresh request
+function refreshAccessToken(): Promise<string> {
+  refreshing ??= auth
+    .post<{ accessToken: string }>('/auth/refresh', {
+      refreshToken: localStorage.getItem('refreshToken'),
+    })
+    .then(({ accessToken }) => {
+      localStorage.setItem('accessToken', accessToken)
+      return accessToken
+    })
+    .finally(() => {
+      refreshing = null
+    })
+  return refreshing
 }
 
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('accessToken')
+  if (token) config.headers.set('Authorization', \`Bearer \${token}\`)
+  return config
+})
 
-    if (error.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        // Queue the request while token is being refreshed
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject })
-        }).then((token) => {
-          originalRequest.headers.Authorization = \`Bearer \${token}\`
-          return api.request(originalRequest.url, originalRequest)
-        })
-      }
-
-      originalRequest._retry = true
-      isRefreshing = true
-
-      try {
-        const refreshToken = localStorage.getItem('refreshToken')
-        const { accessToken } = await api.post('/auth/refresh', { refreshToken })
-
-        localStorage.setItem('accessToken', accessToken)
-        processQueue(null, accessToken)
-
-        originalRequest.headers.Authorization = \`Bearer \${accessToken}\`
-        return api.request(originalRequest.url, originalRequest)
-      } catch (refreshError) {
-        processQueue(refreshError as Error, null)
-        localStorage.removeItem('accessToken')
-        localStorage.removeItem('refreshToken')
-        window.location.href = '/login'
-        return Promise.reject(refreshError)
-      } finally {
-        isRefreshing = false
-      }
-    }
-
-    return Promise.reject(error)
+api.interceptors.response.use(undefined, async (error) => {
+  const { config } = error
+  // Only handle the first 401 of a request
+  if (error.status !== 401 || config.headers.has('X-Auth-Retry')) {
+    throw error
   }
-)`
+
+  await refreshAccessToken()
+
+  // Replay the request once. Returning a Response recovers the original
+  // call, which then resolves with this response's parsed body.
+  const headers = new Headers(config.headers)
+  headers.set('X-Auth-Retry', '1')
+  return api.request<Response>({
+    url: config.url,
+    method: config.method,
+    params: config.params,
+    json: config.json,
+    body: config.body,
+    headers,
+    responseType: 'raw',
+  })
+})`
 
 const loggingInterceptor = `// Request/response logging
 api.interceptors.request.use((config) => {
-  config._startTime = Date.now()
-  console.log(\`[\${config.method?.toUpperCase()}] \${config.url}\`)
+  console.log(\`[\${config.method}] \${config.url}\`)
   return config
 })
 
 api.interceptors.response.use(
   (response) => {
-    const duration = Date.now() - response.config._startTime
-    console.log(\`[DONE] \${response.config.url} - \${duration}ms\`)
+    console.log(\`[\${response.status}] \${response.url}\`)
     return response
   },
   (error) => {
-    const duration = Date.now() - error.config._startTime
-    console.error(\`[ERROR] \${error.config.url} - \${error.status} - \${duration}ms\`)
+    console.error(\`[ERROR] \${error.config.method} \${error.config.url} - \${error.status ?? error.code}\`)
     return Promise.reject(error)
   }
 )`
 
-const transformData = `// Transform response data
-api.interceptors.response.use((response) => {
-  // Unwrap API envelope
-  if (response.data?.data) {
-    return {
-      ...response,
-      data: response.data.data,
-    }
-  }
-  return response
+const transformData = `// Response interceptors see the raw Response; to change the parsed data,
+// use transformResponse (client-wide or per request)
+const api = createClient({
+  baseURL: 'https://api.example.com',
+  transformResponse: [
+    // Unwrap an API envelope: { data: ... }
+    (data) =>
+      data !== null && typeof data === 'object' && 'data' in data
+        ? (data as { data: unknown }).data
+        : data,
+
+    // Turn ISO date strings into Date objects
+    function reviveDates(value: unknown): unknown {
+      if (typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T/.test(value)) {
+        return new Date(value)
+      }
+      if (Array.isArray(value)) return value.map(reviveDates)
+      if (value !== null && typeof value === 'object') {
+        return Object.fromEntries(
+          Object.entries(value).map(([key, v]) => [key, reviveDates(v)])
+        )
+      }
+      return value
+    },
+  ],
 })
 
-// Transform dates in response
-api.interceptors.response.use((response) => {
-  const transformDates = (obj: unknown): unknown => {
-    if (obj === null || typeof obj !== 'object') return obj
+const order = await api.get<{ id: number; createdAt: Date }>('/orders/1')
+order.createdAt instanceof Date // true`
 
-    if (Array.isArray(obj)) {
-      return obj.map(transformDates)
-    }
-
-    const result: Record<string, unknown> = {}
-    for (const [key, value] of Object.entries(obj)) {
-      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-        result[key] = new Date(value)
-      } else if (typeof value === 'object') {
-        result[key] = transformDates(value)
-      } else {
-        result[key] = value
-      }
-    }
-    return result
-  }
-
-  return {
-    ...response,
-    data: transformDates(response.data),
-  }
-})`
-
-const removeInterceptor = `// Interceptors return an ID that can be used to remove them
+const removeInterceptor = `// use() returns an ID that can be used to remove the interceptor
 const requestId = api.interceptors.request.use((config) => {
   console.log('Request interceptor')
   return config
@@ -179,7 +157,11 @@ const responseId = api.interceptors.response.use((response) => {
 
 // Remove interceptors when no longer needed
 api.interceptors.request.eject(requestId)
-api.interceptors.response.eject(responseId)`
+api.interceptors.response.eject(responseId)
+
+// Or remove all of them
+api.interceptors.request.clear()
+api.interceptors.response.clear()`
 
 const orderOfExecution = `// Interceptors execute in order they were added
 // Request: first added -> last added
@@ -239,7 +221,7 @@ export default function Interceptors() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Token Refresh</h2>
         <p className="mt-4 text-slate-400">
-          Automatically refresh expired tokens and retry failed requests:
+          Refresh an expired token and replay the request. An error handler recovers by returning a <code className="text-primary-400">Response</code>; throwing (or rejecting) passes the error on:
         </p>
         <CodeBlock code={refreshToken} language="typescript" />
       </section>
@@ -255,7 +237,7 @@ export default function Interceptors() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Data Transformation</h2>
         <p className="mt-4 text-slate-400">
-          Transform response data before it reaches your application:
+          Response interceptors work on the native <code className="text-primary-400">Response</code>. To reshape the parsed body, use <code className="text-primary-400">transformResponse</code>:
         </p>
         <CodeBlock code={transformData} language="typescript" />
       </section>

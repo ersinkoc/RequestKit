@@ -10,15 +10,21 @@ pnpm add @oxog/requestkit`
 
 const basicUsage = `import { createClient } from '@oxog/requestkit'
 
+interface User {
+  id: number
+  name: string
+  email: string
+}
+
 // Create a client instance
 const api = createClient({
   baseURL: 'https://api.example.com',
 })
 
-// Make a GET request
+// Make a GET request (the parsed JSON body is returned directly)
 const users = await api.get<User[]>('/users')
 
-// Make a POST request
+// Make a POST request (plain objects are sent as JSON)
 const newUser = await api.post<User>('/users', {
   name: 'John Doe',
   email: 'john@example.com',
@@ -32,26 +38,31 @@ const api = createClient({
 
   // Default headers
   headers: {
-    'Content-Type': 'application/json',
     'X-API-Version': '1.0',
   },
 
-  // Request timeout (ms)
+  // Timeout per attempt (ms, 0 = none)
   timeout: 10000,
 
-  // Retry failed requests
+  // Retry failed requests: up to 3 retries (4 attempts in total).
+  // Only GET, HEAD, OPTIONS, PUT and DELETE are retried by default.
   retry: {
     limit: 3,
     delay: 1000,
     backoff: 'exponential',
   },
 
-  // Custom status validation
+  // Custom status validation (default: 200-299)
   validateStatus: (status) => status >= 200 && status < 400,
 })`
 
 const reactUsage = `import { createClient } from '@oxog/requestkit'
 import { RequestProvider, useQuery } from '@oxog/requestkit/react'
+
+interface User {
+  id: number
+  name: string
+}
 
 // Create client
 const client = createClient({
@@ -89,7 +100,8 @@ export default function GettingStarted() {
       <h1 className="text-3xl font-bold text-white">Getting Started</h1>
       <p className="mt-4 text-slate-400">
         RequestKit is a zero-dependency HTTP client built on native fetch. It provides
-        interceptors, automatic retry, progress tracking, and React hooks out of the box.
+        interceptors, automatic retry, cancellation, progress tracking, and React hooks
+        (from <code className="text-primary-400">@oxog/requestkit/react</code>).
       </p>
 
       <section className="mt-12">

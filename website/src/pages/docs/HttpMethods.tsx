@@ -2,6 +2,12 @@ import CodeBlock from '../../components/CodeBlock'
 
 const getRequest = `import { createClient } from '@oxog/requestkit'
 
+interface User {
+  id: number
+  name: string
+  email: string
+}
+
 const api = createClient({ baseURL: 'https://api.example.com' })
 
 // Simple GET request
@@ -16,32 +22,33 @@ const filteredUsers = await api.get<User[]>('/users', {
     limit: 10,
   },
 })
-// Results in: /users?role=admin&active=true&page=1&limit=10
+// Requests: /users?role=admin&active=true&page=1&limit=10
 
-// GET with array parameters
-const multiFilter = await api.get('/users', {
+// GET with array parameters (default arrayFormat: 'repeat' -> ids=1&ids=2&ids=3)
+const multiFilter = await api.get<User[]>('/users', {
   params: {
     ids: [1, 2, 3],
   },
-  paramsArrayFormat: 'brackets', // ids[]=1&ids[]=2&ids[]=3
+  paramsSerializer: { arrayFormat: 'brackets' }, // ids[]=1&ids[]=2&ids[]=3
 })`
 
-const postRequest = `// POST with JSON body
+const postRequest = `// POST with JSON body (plain objects are serialized as JSON)
 const newUser = await api.post<User>('/users', {
   name: 'John Doe',
   email: 'john@example.com',
 })
 
 // POST with custom headers
-const result = await api.post('/upload/json', data, {
+const result = await api.post('/upload/json', { title: 'Report' }, {
   headers: {
     'X-Custom-Header': 'value',
   },
 })
 
-// POST with FormData
+// POST with FormData (sent as multipart/form-data)
+const fileInput = document.querySelector<HTMLInputElement>('input[type=file]')!
 const formData = new FormData()
-formData.append('file', fileInput.files[0])
+formData.append('file', fileInput.files![0])
 formData.append('name', 'document.pdf')
 
 const uploaded = await api.post('/upload', formData)`
@@ -61,20 +68,26 @@ await api.patch<User>('/users/1', {
 const deleteRequest = `// Simple DELETE
 await api.delete('/users/1')
 
-// DELETE with body (rare but supported)
+// DELETE with a JSON body (rare but supported)
 await api.delete('/users/batch', {
-  data: {
+  json: {
     ids: [1, 2, 3],
   },
 })`
 
-const headOptions = `// HEAD - Get headers only (no body)
-const headers = await api.head('/users')
-// Useful for checking if resource exists or getting metadata
+const headOptions = `import type { RequestResponse } from '@oxog/requestkit'
 
-// OPTIONS - Get allowed methods
-const options = await api.options('/users')
-// Returns CORS preflight information`
+// HEAD and OPTIONS resolve to undefined when the status is accepted
+await api.head('/users')
+await api.options('/users')
+
+// Need the status or headers? Ask for the raw result
+const res = await api.request<RequestResponse>('/users', {
+  method: 'HEAD',
+  raw: true,
+})
+res.status                         // 200
+res.headers.get('x-total-count')   // e.g. '42'`
 
 const genericRequest = `// Using the generic request method
 const result = await api.request<User>('/users/1', {
@@ -85,14 +98,19 @@ const result = await api.request<User>('/users/1', {
   timeout: 5000,
 })
 
+// Or pass the URL inside the options object
+await api.request<User>({ url: '/users/1', method: 'GET' })
+
 // Useful for dynamic method selection
-const method = condition ? 'POST' : 'PUT'
+const method = isNew ? 'POST' : 'PUT'
 await api.request('/resource', {
   method,
-  data: payload,
+  json: payload,
 })`
 
-const responseTypes = `// JSON response (default)
+const responseTypes = `import type { RequestResponse } from '@oxog/requestkit'
+
+// JSON response (default; an empty body resolves to undefined)
 const json = await api.get<User>('/users/1')
 
 // Text response
@@ -107,8 +125,13 @@ const blob = await api.get<Blob>('/image.png', {
 
 // ArrayBuffer response
 const buffer = await api.get<ArrayBuffer>('/binary', {
-  responseType: 'arraybuffer',
-})`
+  responseType: 'arrayBuffer',
+})
+
+// Data plus status and headers
+const full = await api.get<RequestResponse<User>>('/users/1', { raw: true })
+full.status // 200
+full.data   // User`
 
 const typeSafety = `interface User {
   id: number
@@ -121,7 +144,7 @@ interface CreateUserInput {
   email: string
 }
 
-// Fully typed responses
+// The type parameter describes the parsed response body
 const users = await api.get<User[]>('/users')
 // users is typed as User[]
 
@@ -150,7 +173,7 @@ export default function HttpMethods() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">POST Requests</h2>
         <p className="mt-4 text-slate-400">
-          Use POST to create new resources. The body is automatically serialized as JSON:
+          Use POST to create new resources. Plain objects are serialized as JSON; FormData, Blob, strings and other BodyInit values are sent as-is:
         </p>
         <CodeBlock code={postRequest} language="typescript" />
       </section>
@@ -174,7 +197,7 @@ export default function HttpMethods() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">HEAD & OPTIONS</h2>
         <p className="mt-4 text-slate-400">
-          HEAD and OPTIONS are useful for metadata and CORS preflight:
+          HEAD and OPTIONS resolve without a body; use <code className="text-primary-400">raw: true</code> to read the status and headers:
         </p>
         <CodeBlock code={headOptions} language="typescript" />
       </section>

@@ -10,10 +10,7 @@ const api = createClient({
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('accessToken')
   if (token) {
-    config.headers = {
-      ...config.headers,
-      Authorization: \`Bearer \${token}\`,
-    }
+    config.headers.set('Authorization', \`Bearer \${token}\`)
   }
   return config
 })
@@ -21,7 +18,7 @@ api.interceptors.request.use((config) => {
 // Handle 401 errors globally
 api.interceptors.response.use(
   (response) => response,
-  async (error) => {
+  (error) => {
     if (error.status === 401) {
       localStorage.removeItem('accessToken')
       window.location.href = '/login'
@@ -30,9 +27,14 @@ api.interceptors.response.use(
   }
 )
 
+interface Tokens {
+  accessToken: string
+  refreshToken: string
+}
+
 // Login function
 async function login(email: string, password: string) {
-  const { accessToken, refreshToken } = await api.post('/auth/login', {
+  const { accessToken, refreshToken } = await api.post<Tokens>('/auth/login', {
     email,
     password,
   })
@@ -42,21 +44,23 @@ async function login(email: string, password: string) {
 
 // Protected API call
 async function getProfile() {
-  return api.get('/auth/me')
+  return api.get<{ id: number; name: string }>('/auth/me')
 }`
 
-const fileUploadExample = `import { createClient } from '@oxog/requestkit'
+const fileUploadExample = `import { useState, type ChangeEvent } from 'react'
+import { createClient } from '@oxog/requestkit'
 
 const api = createClient({
   baseURL: 'https://api.example.com',
 })
 
+// Upload progress is streamed for string, Blob/File, ArrayBuffer and
+// typed-array bodies (needs streaming request bodies: Node.js 18+,
+// Chromium over HTTP/2). FormData reports a single 100% event.
 async function uploadFile(file: File, onProgress: (percent: number) => void) {
-  const formData = new FormData()
-  formData.append('file', file)
-  formData.append('name', file.name)
-
-  return api.post('/upload', formData, {
+  return api.post('/upload', file, {
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    params: { name: file.name },
     onUploadProgress: (progress) => {
       onProgress(progress.percent)
     },
@@ -115,10 +119,10 @@ function PostsList() {
     isFetchingNextPage,
     fetchNextPage,
   } = useInfiniteQuery<PostsPage>(
-    (cursor) => \`/posts?page=\${cursor || 1}&limit=10\`,
+    // pageParam is undefined for the first page
+    (page) => \`/posts?page=\${page ?? 1}&limit=10\`,
     {
-      getNextPageParam: (lastPage) =>
-        lastPage.nextPage ? String(lastPage.nextPage) : undefined,
+      getNextPageParam: (lastPage) => lastPage.nextPage,
     }
   )
 
@@ -149,7 +153,7 @@ function PostsList() {
 }`
 
 const crudExample = `import { createClient } from '@oxog/requestkit'
-import { useQuery, useMutation } from '@oxog/requestkit/react'
+import { RequestProvider, useQuery, useMutation } from '@oxog/requestkit/react'
 
 interface Todo {
   id: number
@@ -165,10 +169,10 @@ const todoApi = {
   getOne: (id: number) => api.get<Todo>(\`/todos/\${id}\`),
   create: (data: Omit<Todo, 'id'>) => api.post<Todo>('/todos', data),
   update: (id: number, data: Partial<Todo>) => api.patch<Todo>(\`/todos/\${id}\`, data),
-  delete: (id: number) => api.delete(\`/todos/\${id}\`),
+  delete: (id: number) => api.delete<void>(\`/todos/\${id}\`),
 }
 
-// React component
+// React component (hooks use the client from RequestProvider)
 function TodoApp() {
   const { data: todos, refetch } = useQuery<Todo[]>('/todos')
 
@@ -223,31 +227,45 @@ function TodoApp() {
       </ul>
     </div>
   )
+}
+
+export function App() {
+  return (
+    <RequestProvider client={api}>
+      <TodoApp />
+    </RequestProvider>
+  )
 }`
 
-const cancelExample = `import { createClient, CancelToken } from '@oxog/requestkit'
+const cancelExample = `import { useEffect, useState } from 'react'
+import { createClient, CancelToken, isCancelError } from '@oxog/requestkit'
 
 const api = createClient({ baseURL: 'https://api.example.com' })
 
+interface SearchResult {
+  id: number
+  title: string
+}
+
 // Cancel on component unmount
 function SearchResults({ query }: { query: string }) {
-  const [results, setResults] = useState([])
+  const [results, setResults] = useState<SearchResult[]>([])
 
   useEffect(() => {
     const source = CancelToken.source()
 
-    api.get('/search', {
+    api.get<SearchResult[]>('/search', {
       params: { q: query },
       cancelToken: source.token,
     })
       .then(setResults)
       .catch((error) => {
-        if (error.code !== 'ERR_CANCELED') {
+        if (!isCancelError(error)) {
           console.error('Search failed:', error)
         }
       })
 
-    // Cancel previous request when query changes
+    // Cancel the previous request when the query changes
     return () => source.cancel('Query changed')
   }, [query])
 
@@ -264,21 +282,24 @@ async function fetchWithAbort() {
   try {
     return await api.get('/data', { signal: controller.signal })
   } catch (error) {
-    if (error.name === 'AbortError') {
+    if (isCancelError(error)) {
+      // RequestError with code 'ERR_CANCELED'
       console.log('Request was aborted')
     }
     throw error
   }
 }`
 
-const errorBoundaryExample = `import { useQuery, isRequestError } from '@oxog/requestkit/react'
+const errorBoundaryExample = `import { Component, type ReactNode } from 'react'
+import { isRequestError } from '@oxog/requestkit'
+import { useQuery } from '@oxog/requestkit/react'
 
 // Error boundary component
-class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+class ErrorBoundary extends Component<
+  { children: ReactNode },
   { error: Error | null }
 > {
-  state = { error: null }
+  state: { error: Error | null } = { error: null }
 
   static getDerivedStateFromError(error: Error) {
     return { error }
@@ -309,6 +330,14 @@ function ErrorFallback({ error }: { error: Error }) {
   return <GenericError message={error.message} />
 }
 
+// Hooks return errors instead of throwing; rethrow to reach the boundary
+function UserProfile({ userId }: { userId: number }) {
+  const { data, error, loading } = useQuery<{ name: string }>(\`/users/\${userId}\`)
+  if (error) throw error
+  if (loading || !data) return <p>Loading...</p>
+  return <h1>{data.name}</h1>
+}
+
 // Usage
 function App() {
   return (
@@ -337,7 +366,7 @@ export default function Examples() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">File Upload with Progress</h2>
         <p className="mt-4 text-slate-400">
-          Upload files with progress tracking:
+          Upload files with progress tracking (streamed upload progress needs a runtime with streaming request bodies):
         </p>
         <CodeBlock code={fileUploadExample} language="tsx" filename="FileUploader.tsx" />
       </section>
@@ -369,7 +398,7 @@ export default function Examples() {
       <section className="mt-12">
         <h2 className="text-2xl font-semibold text-white">Error Boundaries</h2>
         <p className="mt-4 text-slate-400">
-          Handle errors with React error boundaries:
+          Hooks return errors instead of throwing them. Rethrow to let a React error boundary handle them:
         </p>
         <CodeBlock code={errorBoundaryExample} language="tsx" filename="ErrorBoundary.tsx" />
       </section>

@@ -14,70 +14,84 @@ const configuredApi = createClient({
     'Authorization': 'Bearer token',
     'X-Custom-Header': 'value',
   },
-  timeout: 10000,
+  timeout: 10000, // per attempt
   retry: {
-    limit: 3,
+    limit: 3, // up to 3 retries (4 attempts in total)
     delay: 1000,
   },
+})
+
+// Derive a client: config is merged, interceptors are copied
+const adminApi = configuredApi.extend({
+  headers: { 'X-Role': 'admin' },
 })`
 
 const configOptions = `interface ClientConfig {
-  // Base URL prepended to all requests
+  // Base URL prepended to relative request URLs
   baseURL?: string
 
-  // Default headers for all requests
-  headers?: Record<string, string>
+  // Let absolute / protocol-relative URLs bypass baseURL (default: true)
+  allowAbsoluteUrls?: boolean
 
-  // Request timeout in milliseconds
+  // Default headers for all requests
+  headers?: HeadersInit | Record<string, string>
+
+  // Timeout per attempt in milliseconds (0 = no timeout)
   timeout?: number
 
-  // Retry configuration
-  retry?: {
-    limit: number      // Max retry attempts
-    delay: number      // Initial delay in ms
-    backoff?: 'linear' | 'exponential'
-    retryOn?: number[] // Status codes to retry
-  }
+  // Number of retries, or a RetryConfig (see Retry Logic)
+  retry?: number | RetryConfig
 
-  // Custom status validation
-  validateStatus?: (status: number) => boolean
+  // Response type (default: 'json')
+  responseType?: 'json' | 'text' | 'blob' | 'arrayBuffer' | 'stream' | 'raw'
 
-  // Response type
-  responseType?: 'json' | 'text' | 'blob' | 'arraybuffer'
+  // Fetch options
+  credentials?: RequestCredentials
+  cache?: RequestCache
+  mode?: RequestMode
+  redirect?: RequestRedirect
+
+  // Replace native fetch: (request: Request) => Promise<Response>
+  transport?: RequestTransport
 
   // Query parameter serialization
-  paramsSerializer?: (params: Record<string, unknown>) => string
+  paramsSerializer?: {
+    encode?: (params: Record<string, unknown>) => string
+    arrayFormat?: 'indices' | 'brackets' | 'repeat' | 'comma' // default: 'repeat'
+  }
+
+  // Custom status validation (default: 200-299)
+  validateStatus?: (status: number) => boolean
+
+  // Transform request/response data
+  transformRequest?: TransformFn | TransformFn[]
+  transformResponse?: TransformFn | TransformFn[]
+
+  // Hooks
+  onRequest?: (config: InternalRequestConfig) => InternalRequestConfig | Promise<InternalRequestConfig>
+  onResponse?: (response: Response) => Response | Promise<Response>
+  onError?: (error: RequestError) => unknown
 }`
 
 const interceptorsCode = `const api = createClient({
   baseURL: 'https://api.example.com',
 })
 
-// Add request interceptor
-api.interceptors.request.use(
-  (config) => {
-    // Add auth token to every request
-    const token = localStorage.getItem('token')
-    if (token) {
-      config.headers = {
-        ...config.headers,
-        Authorization: \`Bearer \${token}\`,
-      }
-    }
-    return config
-  },
-  (error) => {
-    // Handle request errors
-    return Promise.reject(error)
+// Add request interceptor (config.headers is a Headers instance)
+api.interceptors.request.use((config) => {
+  // Add auth token to every request
+  const token = localStorage.getItem('token')
+  if (token) {
+    config.headers.set('Authorization', \`Bearer \${token}\`)
   }
-)
+  return config
+})
 
 // Add response interceptor
 api.interceptors.response.use(
-  (response) => {
-    // Transform response data
-    return response
-  },
+  // Receives the native fetch Response before the status is validated
+  (response) => response,
+  // Receives a RequestError (non-2xx status, network error, timeout, ...)
   (error) => {
     // Handle 401 errors globally
     if (error.status === 401) {
@@ -96,8 +110,8 @@ await api.post('/users', { name: 'John' })
 await api.put('/users/1', { name: 'Jane' })
 await api.patch('/users/1', { name: 'Jane' })
 await api.delete('/users/1')
-await api.head('/users')
-await api.options('/users')
+await api.head('/users')    // resolves to undefined
+await api.options('/users') // resolves to undefined
 
 // Generic request method
 await api.request('/users', {
@@ -109,11 +123,10 @@ const defaultsCode = `const api = createClient({
   baseURL: 'https://api.example.com',
 })
 
-// Update defaults after creation
-api.defaults.headers = {
-  ...api.defaults.headers,
-  'Authorization': 'Bearer new-token',
-}
+// api.defaults is read on every request, so changes apply to later requests
+const headers = new Headers(api.defaults.headers)
+headers.set('Authorization', 'Bearer new-token')
+api.defaults.headers = headers
 
 api.defaults.timeout = 15000`
 

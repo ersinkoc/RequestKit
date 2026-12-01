@@ -1,74 +1,97 @@
 import CodeBlock from '../../components/CodeBlock'
 
-const createClientApi = `// Factory function to create HTTP client
+const createClientApi = `// Factory function to create an HTTP client
 function createClient(config?: ClientConfig): RequestClient
 
 interface ClientConfig {
   baseURL?: string
-  headers?: Record<string, string>
-  timeout?: number
-  retry?: RetryConfig
+  allowAbsoluteUrls?: boolean // default: true
+  headers?: HeadersInit | Record<string, string>
+  timeout?: number            // per attempt, ms (0 = none)
+  retry?: number | RetryConfig
+  responseType?: 'json' | 'text' | 'blob' | 'arrayBuffer' | 'stream' | 'raw'
+  credentials?: RequestCredentials
+  cache?: RequestCache
+  mode?: RequestMode
+  redirect?: RequestRedirect
+  transport?: (request: Request) => Promise<Response>
+  paramsSerializer?: {
+    encode?: (params: Record<string, unknown>) => string
+    arrayFormat?: 'indices' | 'brackets' | 'repeat' | 'comma'
+  }
   validateStatus?: (status: number) => boolean
-  responseType?: 'json' | 'text' | 'blob' | 'arraybuffer'
-  paramsSerializer?: (params: Record<string, unknown>) => string
-  paramsArrayFormat?: 'brackets' | 'indices' | 'repeat' | 'comma'
+  transformRequest?: TransformFn | TransformFn[]
+  transformResponse?: TransformFn | TransformFn[]
+  onRequest?: RequestHook
+  onResponse?: ResponseHook
+  onError?: ErrorHook
 }`
 
 const requestClientApi = `interface RequestClient {
-  // HTTP Methods
-  get<T>(url: string, options?: RequestOptions): Promise<T>
-  post<T>(url: string, data?: unknown, options?: RequestOptions): Promise<T>
-  put<T>(url: string, data?: unknown, options?: RequestOptions): Promise<T>
-  patch<T>(url: string, data?: unknown, options?: RequestOptions): Promise<T>
-  delete<T>(url: string, options?: RequestOptions): Promise<T>
-  head<T>(url: string, options?: RequestOptions): Promise<T>
-  options<T>(url: string, options?: RequestOptions): Promise<T>
-  request<T>(url: string, options?: RequestOptions): Promise<T>
+  // HTTP methods: resolve to the parsed response body
+  get<T = unknown>(url: string, options?: RequestOptions): Promise<T>
+  post<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
+  put<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
+  patch<T = unknown>(url: string, body?: unknown, options?: RequestOptions): Promise<T>
+  delete<T = unknown>(url: string, options?: RequestOptions): Promise<T>
+  head(url: string, options?: RequestOptions): Promise<void>
+  options(url: string, options?: RequestOptions): Promise<void>
 
-  // Configuration
-  defaults: ClientConfig
+  // Generic request
+  request<T = unknown>(url: string, options?: RequestOptions): Promise<T>
+  request<T = unknown>(options: RequestOptions & { url: string }): Promise<T>
 
   // Interceptors
   interceptors: {
-    request: InterceptorManager<RequestOptions>
+    request: InterceptorManager<InternalRequestConfig>
     response: InterceptorManager<Response>
   }
+
+  // Configuration (read on every request)
+  defaults: ClientConfig
+
+  // New client with merged config and copied interceptors
+  extend(config: ClientConfig): RequestClient
+  clone(): RequestClient
 }`
 
-const requestOptionsApi = `interface RequestOptions {
-  // Request configuration
+const requestOptionsApi = `// All ClientConfig options except baseURL, plus:
+interface RequestOptions extends Omit<ClientConfig, 'baseURL'> {
   method?: HttpMethod
-  headers?: Record<string, string>
-  params?: Record<string, unknown>
-  data?: unknown
-  timeout?: number
+  params?: Record<string, unknown> | URLSearchParams
 
-  // Response handling
-  responseType?: 'json' | 'text' | 'blob' | 'arraybuffer'
-  validateStatus?: (status: number) => boolean
-
-  // Retry configuration
-  retry?: RetryConfig
+  // Body (post/put/patch send plain objects as json automatically)
+  body?: BodyInit | Record<string, unknown>
+  json?: Record<string, unknown>
+  form?: Record<string, unknown> | FormData
 
   // Cancellation
   signal?: AbortSignal
-  cancelToken?: CancelToken
+  cancelToken?: CancelToken // from CancelToken.source()
 
   // Progress tracking
   onUploadProgress?: (progress: Progress) => void
   onDownloadProgress?: (progress: Progress) => void
 
-  // Query parameters
-  paramsArrayFormat?: 'brackets' | 'indices' | 'repeat' | 'comma'
-  paramsSerializer?: (params: Record<string, unknown>) => string
+  // Resolve to { data, status, statusText, headers, config, ok } instead of data
+  raw?: boolean
+
+  // Resolve to { data: Promise<T>, cancel() } (CancelableRequest<T>).
+  // The method signatures still say Promise<T>, so cast the result.
+  cancelable?: boolean
 }`
 
 const retryConfigApi = `interface RetryConfig {
-  limit: number
-  delay: number
-  backoff?: 'linear' | 'exponential'
-  retryOn?: number[]
-  maxDelay?: number
+  limit: number                // retries after the first attempt
+  delay?: number               // default: 1000
+  backoff?: 'linear' | 'exponential' // default: 'exponential'
+  maxDelay?: number            // default: 30000, also caps Retry-After
+  jitter?: boolean             // default: false
+  methods?: HttpMethod[]       // default: GET, HEAD, OPTIONS, PUT, DELETE
+  statusCodes?: number[]       // default: 408, 429, 500, 502, 503, 504
+  retryOn?: number[]           // alias of statusCodes
+  retryCondition?: (error: RequestError) => boolean
+  onRetry?: (attempt: number, error: RequestError, config: InternalRequestConfig) => void
 }`
 
 const progressApi = `interface Progress {
@@ -77,40 +100,56 @@ const progressApi = `interface Progress {
   percent: number
 }`
 
-const cancelTokenApi = `// Create a cancel token
+const cancelTokenApi = `import { CancelToken, isCancelError } from '@oxog/requestkit'
+
+// Create a cancel token
 const source = CancelToken.source()
 
 // Use the token
-api.get('/data', { cancelToken: source.token })
+api.get('/data', { cancelToken: source.token }).catch((error) => {
+  if (isCancelError(error)) console.log('canceled') // code: 'ERR_CANCELED'
+})
 
 // Cancel the request
 source.cancel('Operation canceled')
 
-// Check if request was canceled
-source.token.reason // 'Operation canceled'`
+// Check if the token was canceled
+source.token.reason?.message // 'Operation canceled'`
 
 const interceptorApi = `interface InterceptorManager<T> {
   // Add interceptor, returns ID
   use(
     onFulfilled?: (value: T) => T | Promise<T>,
-    onRejected?: (error: Error) => Error | Promise<Error>
+    // Return a Response to recover; throw to replace the error
+    onRejected?: (error: RequestError) => unknown
   ): number
 
   // Remove interceptor by ID
   eject(id: number): void
+
+  // Remove all interceptors
+  clear(): void
 }`
 
 const requestErrorApi = `interface RequestError extends Error {
+  name: 'RequestError'
   message: string
   status?: number
+  statusText?: string
   data?: unknown
-  config: RequestOptions
-  response?: Response
-  code?: string
+  code?: 'ERR_NETWORK' | 'ERR_TIMEOUT' | 'ERR_CANCELED' | 'ERR_BAD_REQUEST' | 'ERR_BAD_RESPONSE'
+  config: InternalRequestConfig // non-enumerable
+  request?: Request             // non-enumerable
+  response?: Response           // non-enumerable
 }
 
-// Type guard
-function isRequestError(error: unknown): error is RequestError`
+// Type guards / helpers
+function isRequestError(error: unknown): error is RequestError
+function isNetworkError(error: unknown): boolean // ERR_NETWORK
+function isTimeoutError(error: unknown): boolean // ERR_TIMEOUT
+function isCancelError(error: unknown): boolean  // ERR_CANCELED
+function isClientError(error: unknown): boolean  // ERR_BAD_REQUEST
+function isServerError(error: unknown): boolean  // ERR_BAD_RESPONSE`
 
 const reactHooksApi = `// Provider
 function RequestProvider(props: {
@@ -118,48 +157,87 @@ function RequestProvider(props: {
   children: ReactNode
 }): JSX.Element
 
-// Hooks
+// Hooks (must be used inside RequestProvider)
 function useClient(): RequestClient
 
-function useQuery<T>(
+function useQuery<T = unknown>(
   url: string | (() => string | null),
-  options?: UseQueryOptions
+  options?: RequestOptions & UseQueryOptions<T>
 ): UseQueryResult<T>
 
-function useMutation<T, V>(
+function useMutation<T = unknown, V = void>(
   mutationFn: (variables: V) => Promise<T>,
   options?: UseMutationOptions<T, V>
 ): UseMutationResult<T, V>
 
-function useInfiniteQuery<T>(
-  getUrl: (cursor?: string) => string,
-  options: UseInfiniteQueryOptions<T>
+function useInfiniteQuery<T = unknown>(
+  getUrl: (pageParam: unknown) => string, // undefined for the first page
+  options: RequestOptions & UseInfiniteQueryOptions<T>
 ): UseInfiniteQueryResult<T>
 
-function useRequest<T>(
+function useRequest<T = unknown>(
   url: string,
-  options?: UseRequestOptions
+  options?: RequestOptions & UseRequestOptions<T>
 ): UseRequestResult<T>`
 
-const useQueryOptionsApi = `interface UseQueryOptions {
-  enabled?: boolean
-  params?: Record<string, unknown>
-  headers?: Record<string, string>
+const useQueryOptionsApi = `interface UseQueryOptions<T> {
+  enabled?: boolean              // default: true
+  staleTime?: number             // ms; stale data is refetched on focus/reconnect
+  refetchOnWindowFocus?: boolean // default: false
+  refetchOnReconnect?: boolean   // default: false
+  refetchInterval?: number       // polling interval (ms)
+  retry?: number | boolean       // default: 0
   onSuccess?: (data: T) => void
   onError?: (error: RequestError) => void
+  /** @deprecated not implemented */
+  cacheTime?: number
+}
+
+interface UseQueryResult<T> {
+  data: T | undefined
+  loading: boolean
+  error: RequestError | null
+  isStale: boolean
+  isFetching: boolean
+  refetch: () => Promise<void>
 }`
 
 const useMutationOptionsApi = `interface UseMutationOptions<T, V> {
   onSuccess?: (data: T, variables: V) => void
   onError?: (error: RequestError, variables: V) => void
   onSettled?: (data: T | undefined, error: RequestError | null, variables: V) => void
+}
+
+interface UseMutationResult<T, V> {
+  data: T | undefined
+  loading: boolean
+  error: RequestError | null
+  mutate: (variables: V) => void
+  mutateAsync: (variables: V) => Promise<T>
+  reset: () => void
 }`
 
 const useInfiniteQueryOptionsApi = `interface UseInfiniteQueryOptions<T> {
+  getNextPageParam: (lastPage: T, pages: T[]) => unknown | undefined
+  getPreviousPageParam?: (firstPage: T, pages: T[]) => unknown | undefined
   enabled?: boolean
-  getNextPageParam: (lastPage: T) => string | undefined
   onSuccess?: (data: T[]) => void
   onError?: (error: RequestError) => void
+  /** @deprecated not implemented */
+  staleTime?: number
+}
+
+interface UseInfiniteQueryResult<T> {
+  data: T[] | undefined
+  loading: boolean
+  error: RequestError | null
+  isFetchingNextPage: boolean
+  isFetchingPreviousPage: boolean
+  hasNextPage: boolean
+  hasPreviousPage: boolean
+  fetchNextPage: () => Promise<void>
+  fetchPreviousPage: () => Promise<void>
+  refetch: () => Promise<void>
 }`
 
 export default function ApiReference() {
@@ -224,12 +302,15 @@ export default function ApiReference() {
   ClientConfig,
   RequestOptions,
   RequestClient,
+  RequestResponse,
   RetryConfig,
   Progress,
-  CancelToken,
+  CancelTokenInterface, // type of CancelToken.source().token
+  CancelTokenSource,
   RequestError,
   HttpMethod,
   InterceptorManager,
+  InternalRequestConfig,
 } from '@oxog/requestkit'
 
 import type {

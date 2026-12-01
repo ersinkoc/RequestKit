@@ -17,12 +17,12 @@ const features = [
   {
     icon: Zap,
     title: 'Native Fetch',
-    description: 'Built on the standard Fetch API for maximum compatibility',
+    description: 'Built on the standard Fetch API, with an optional custom transport',
   },
   {
     icon: RefreshCw,
     title: 'Auto Retry',
-    description: 'Automatic retry with exponential backoff for failed requests',
+    description: 'Retries with exponential or linear backoff and Retry-After support',
   },
   {
     icon: Shield,
@@ -32,12 +32,12 @@ const features = [
   {
     icon: Timer,
     title: 'Timeout',
-    description: 'Configurable request timeout with AbortController support',
+    description: 'Per-attempt timeouts that also cover reading the body',
   },
   {
     icon: XCircle,
     title: 'Cancellation',
-    description: 'Cancel pending requests with ease using AbortController',
+    description: 'Cancel with AbortSignal, cancel tokens or cancelable requests',
   },
   {
     icon: BarChart3,
@@ -57,19 +57,23 @@ const features = [
 ]
 
 const comparison = [
-  { feature: 'Bundle Size', requestkit: '< 4KB', axios: '~13KB', ky: '~6KB' },
-  { feature: 'Dependencies', requestkit: '0', axios: '2', ky: '0' },
-  { feature: 'TypeScript', requestkit: 'Native', axios: 'Types', ky: 'Native' },
+  { feature: 'Runtime dependencies', requestkit: '0', axios: '4', ky: '0' },
+  { feature: 'TypeScript', requestkit: 'Written in TS', axios: 'Bundled .d.ts', ky: 'Written in TS' },
   { feature: 'React Hooks', requestkit: 'Built-in', axios: 'External', ky: 'External' },
-  { feature: 'Tree Shaking', requestkit: 'Yes', axios: 'Partial', ky: 'Yes' },
+  { feature: 'Built on', requestkit: 'fetch', axios: 'XHR / http / fetch adapters', ky: 'fetch' },
 ]
 
 const quickStart = `import { createClient } from '@oxog/requestkit'
 
+interface User {
+  id: number
+  name: string
+}
+
 const api = createClient({
   baseURL: 'https://api.example.com',
-  timeout: 10000,
-  retry: 3,
+  timeout: 10000, // per attempt
+  retry: 3,       // up to 3 retries for GET/HEAD/OPTIONS/PUT/DELETE
 })
 
 // GET request
@@ -99,7 +103,7 @@ export default function Home() {
             <div className="mb-6 flex justify-center">
               <span className="inline-flex items-center gap-2 rounded-full bg-primary-500/10 px-4 py-1 text-sm font-medium text-primary-500 ring-1 ring-primary-500/20">
                 <Zap className="h-4 w-4" />
-                Under 4KB • Zero Dependencies
+                ~6 KB min+gzip • Zero Dependencies
               </span>
             </div>
 
@@ -119,7 +123,7 @@ export default function Home() {
                 Get Started <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
               <a
-                href="https://github.com/ersinkoc/requestkit"
+                href="https://github.com/ersinkoc/RequestKit"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-secondary"
@@ -198,7 +202,7 @@ export default function Home() {
               How It Compares
             </h2>
             <p className="mt-4 text-slate-400">
-              See how RequestKit stacks up against popular alternatives
+              How RequestKit stacks up against popular alternatives (axios 1.21, ky 2.2)
             </p>
           </motion.div>
 
