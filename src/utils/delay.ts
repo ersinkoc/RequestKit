@@ -21,10 +21,12 @@ export function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> 
       return
     }
 
+    // Timers fire at once for delays above 2^31-1 ms (e.g. a far Retry-After
+    // with maxDelay: Infinity); cap them instead.
     const timeoutId = setTimeout(() => {
       signal?.removeEventListener('abort', onAbort)
       resolve()
-    }, ms)
+    }, Math.min(ms, 2 ** 31 - 1))
 
     const onAbort = () => {
       clearTimeout(timeoutId)

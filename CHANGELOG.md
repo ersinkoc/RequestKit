@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `timeout: Infinity`, or any timeout above 2147483647 ms (about 24.8 days), aborted the request
+  almost immediately with `ERR_TIMEOUT`, because timers fire at once for such delays. `Infinity` now
+  means no timeout and longer values are capped at the timer maximum. The same applies to the wait
+  between retries (a far `Retry-After` with `maxDelay: Infinity` no longer retries at once).
+- When a response interceptor's success handler threw, the `rejected` handler of that interceptor
+  ran twice (once in the chain, once as an error interceptor). Each `rejected` handler now runs once
+  per error.
+- `parseParams()` returned `{ constructor: [Function, 'a'] }` for `constructor=a` (likewise
+  `toString`, `hasOwnProperty`, ...) and replaced the result's prototype for `__proto__` keys. These
+  names are now ordinary own keys.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added

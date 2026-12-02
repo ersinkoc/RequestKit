@@ -106,3 +106,20 @@ describe('Delay Utilities', () => {
     })
   })
 })
+
+describe('abortableDelay beyond the timer maximum', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('does not resolve immediately for a delay above 2^31-1 ms', async () => {
+    let done = false
+    void abortableDelay(2 ** 31).then(() => (done = true))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(done).toBe(false)
+  })
+})

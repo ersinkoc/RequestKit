@@ -122,6 +122,13 @@ export function serializeParams(
  */
 export function parseParams(query: string): Record<string, unknown> {
   const result: Record<string, unknown> = {}
+  // Only own keys count: `constructor`, `toString` or `__proto__` are ordinary
+  // parameter names, not values inherited from Object.prototype.
+  const get = (key: string): unknown =>
+    Object.prototype.hasOwnProperty.call(result, key) ? result[key] : undefined
+  const put = (key: string, value: unknown): void => {
+    Object.defineProperty(result, key, { value, writable: true, enumerable: true, configurable: true })
+  }
 
   if (!query) {
     return result
@@ -140,27 +147,27 @@ export function parseParams(query: string): Record<string, unknown> {
     if (bracketMatch || params.getAll(key).length > 1) {
       // Handle as array
       if (baseKey) {
-        const existingValue = result[baseKey]
+        const existingValue = get(baseKey)
         if (isArray(existingValue)) {
           existingValue.push(value)
         } else if (existingValue !== undefined) {
-          result[baseKey] = [existingValue, value]
+          put(baseKey, [existingValue, value])
         } else {
-          result[baseKey] = [value]
+          put(baseKey, [value])
         }
       }
     } else {
       // Handle as single value
-      const existing = result[key]
+      const existing = get(key)
       if (existing !== undefined) {
         // Multiple values with same key become array
         if (isArray(existing)) {
           existing.push(value)
         } else {
-          result[key] = [existing, value]
+          put(key, [existing, value])
         }
       } else {
-        result[key] = value
+        put(key, value)
       }
     }
   }

@@ -2,9 +2,20 @@
  * Response interceptor processing
  */
 
-import type { InternalRequestConfig, RequestError } from '../types.js'
+import type { InterceptorHandler, InternalRequestConfig, RequestError } from '../types.js'
 import type { InterceptorManagerImpl } from './manager.js'
 import { isRequestError, createError } from '../core/error.js'
+
+/**
+ * Errors thrown out of the response chain, mapped to the handler whose
+ * `rejected` already saw them, so applyErrorInterceptors does not call it again.
+ */
+const handledBy = new WeakMap<object, InterceptorHandler<Response>>()
+
+function rethrow(error: RequestError, handler: InterceptorHandler<Response>): never {
+  handledBy.set(error, handler)
+  throw error
+}
 
 /**
  * Apply response interceptors in reverse order
@@ -49,10 +60,14 @@ export async function applyResponseInterceptors(
             }
           }
         } catch (rejectedError) {
-          throw isRequestError(rejectedError)
-            ? rejectedError
-            : createInterceptorError(rejectedError, config, currentResponse)
+          rethrow(
+            isRequestError(rejectedError)
+              ? rejectedError
+              : createInterceptorError(rejectedError, config, currentResponse),
+            handler
+          )
         }
+        rethrow(isRequestError(error) ? error : createInterceptorError(error, config, currentResponse), handler)
       }
 
       throw isRequestError(error) ? error : createInterceptorError(error, config, currentResponse)
@@ -72,9 +87,10 @@ export async function applyErrorInterceptors(
   config: InternalRequestConfig
 ): Promise<Response> {
   const handlers = manager.getHandlers().slice().reverse()
+  const alreadyHandled = handledBy.get(error)
 
   for (const handler of handlers) {
-    if (handler.rejected) {
+    if (handler.rejected && handler !== alreadyHandled) {
       try {
         const recovered = handler.rejected(error)
 

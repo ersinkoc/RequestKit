@@ -154,3 +154,15 @@ describe('Params Serializer', () => {
     })
   })
 })
+
+describe('parseParams with names inherited from Object.prototype', () => {
+  it('treats constructor, toString and __proto__ as ordinary keys', () => {
+    expect(parseParams('constructor=a')).toEqual({ constructor: 'a' })
+    expect(parseParams('toString=x&toString=y')).toEqual({ toString: ['x', 'y'] })
+
+    const result = parseParams('__proto__[]=a&q=1')
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype)
+    expect(Object.getOwnPropertyDescriptor(result, '__proto__')?.value).toEqual(['a'])
+    expect(result.q).toBe('1')
+  })
+})

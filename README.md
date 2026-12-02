@@ -230,7 +230,7 @@ Creates a new HTTP client instance.
 | `baseURL` | `string` | Base URL for all requests |
 | `allowAbsoluteUrls` | `boolean` | Allow absolute/protocol-relative request URLs to bypass `baseURL` (default `true`) |
 | `headers` | `Record<string, string>` | Default headers |
-| `timeout` | `number` | Timeout per attempt in ms (`0` = none) |
+| `timeout` | `number` | Timeout per attempt in ms (`0` or `Infinity` = none) |
 | `retry` | `RetryConfig` | Retry configuration |
 | `transport` | `RequestTransport` | Execute the prepared request with a custom transport |
 | `redirect` | `RequestRedirect` | Redirect mode |

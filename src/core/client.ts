@@ -32,6 +32,9 @@ import { cancelTokenToAbortController, makeCancelable } from '../features/cancel
 import { isHeaders, isPlainObject, isStream } from '../utils/is.js'
 import { mergeHeaders, normalizeHeaders } from '../serializers/headers.js'
 
+/** Largest delay timers accept; longer ones (or Infinity) would fire at once */
+const MAX_TIMER_DELAY = 2 ** 31 - 1
+
 /**
  * Create a new RequestKit client
  */
@@ -112,12 +115,13 @@ export function createClient(config: ClientConfig = {}): RequestClient {
       let timer: ReturnType<typeof setTimeout> | undefined
       let timeoutController: AbortController | undefined
 
-      if (timeout && timeout > 0) {
+      // Infinity means no timeout; longer finite values are capped at the timer maximum
+      if (timeout && timeout > 0 && timeout !== Infinity) {
         const controller = new AbortController()
         timeoutController = controller
         timer = setTimeout(() => {
           controller.abort(new DOMException(`Request timeout after ${timeout}ms`, 'TimeoutError'))
-        }, timeout)
+        }, Math.min(timeout, MAX_TIMER_DELAY))
       }
       const attemptSignal = linkSignals(callerSignal, timeoutController?.signal)
       const attemptConfig: InternalRequestConfig = { ...internalConfig, signal: attemptSignal.signal }
