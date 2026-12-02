@@ -1,6 +1,6 @@
 {
   "name": "@oxog/requestkit",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Zero-dependency HTTP client built on native fetch with interceptors, retry, and progress tracking",
   "author": "Ersin KOÇ",
   "license": "MIT",
