@@ -1,6 +1,6 @@
 /**
  * Regression tests for defects fixed after 1.3.0.
- * Each block reproduces a bug that existed in 1.3.0.
+ * Each block reproduces a bug (or axios-incompatible behaviour) that existed in 1.3.0 or 1.3.1.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createClient } from '../../src/index.js'
@@ -30,6 +30,42 @@ describe('regressions (1.3.0)', () => {
         await expect(pending).resolves.toEqual({ ok: true })
       })
     }
+  })
+
+  describe('response interceptors and failed statuses', () => {
+    it('runs only the rejected handlers for a response that fails validateStatus', async () => {
+      const client = createClient({ transport: async () => new Response('{}', { status: 500 }) })
+      const calls: string[] = []
+      client.interceptors.response.use(
+        (response) => {
+          calls.push(`fulfilled ${response.status}`)
+          return response
+        },
+        (error) => {
+          calls.push(`rejected ${error.status ?? ''}`)
+          throw error
+        }
+      )
+      await expect(client.get('http://example.test/')).rejects.toMatchObject({ status: 500 })
+      expect(calls).toEqual(['rejected 500'])
+    })
+  })
+
+  describe('transformRequest returning a body', () => {
+    it('sends a returned string or URLSearchParams as the body', async () => {
+      const bodies: string[] = []
+      const client = createClient({
+        transport: async (request) => {
+          bodies.push(await request.text())
+          return new Response(null, { status: 204 })
+        },
+      })
+      await client.post('http://example.test/', { a: 1 }, { transformRequest: () => 'a=1' })
+      await client.post('http://example.test/', { a: 1 }, {
+        transformRequest: () => new URLSearchParams({ x: '1' }),
+      })
+      expect(bodies).toEqual(['a=1', 'x=1'])
+    })
   })
 
   describe('response interceptor whose fulfilled handler throws', () => {

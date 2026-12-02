@@ -90,7 +90,7 @@ api.interceptors.response.use(
 )
 ```
 
-Request interceptors run in the order they were added; response interceptors run in reverse order. An error interceptor can recover by returning a `Response`, or replace the error by throwing: the caller receives the new error (as a `RequestError` whose `cause` is what you threw, with the original `status` and `response`).
+Request interceptors run in the order they were added; response interceptors run in reverse order. Like axios, success handlers only see responses that pass `validateStatus` (2xx by default); any other status goes to the error handlers as a `RequestError` with `status`, `data` and `response`. An error interceptor can recover by returning a `Response`, or replace the error by throwing: the caller receives the new error (as a `RequestError` whose `cause` is what you threw, with the original `status` and `response`).
 
 ## React Integration
 
@@ -235,6 +235,7 @@ Creates a new HTTP client instance.
 | `transport` | `RequestTransport` | Execute the prepared request with a custom transport |
 | `redirect` | `RequestRedirect` | Redirect mode |
 | `validateStatus` | `(status: number) => boolean` | Custom status validation |
+| `transformRequest` | `TransformFn \| TransformFn[]` | Transform the request data. A returned object or array is sent as JSON; a returned string, `Blob`, `ArrayBuffer`, typed array, `FormData`, `URLSearchParams` or `ReadableStream` is sent as the body (its `Content-Type` is derived from the value unless you set one); anything else keeps the original body |
 | `responseType` | `'json' \| 'text' \| 'blob' \| 'arrayBuffer' \| 'stream' \| 'raw'` | Response type (default `'json'`) |
 
 ### Custom transports and redirects

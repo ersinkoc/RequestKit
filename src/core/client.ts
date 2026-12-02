@@ -147,18 +147,19 @@ export function createClient(config: ClientConfig = {}): RequestClient {
             response = result instanceof Promise ? await result : result
           }
 
+          // Validate status first: like axios, a failed status goes to the
+          // error handlers only, success handlers see accepted responses.
+          const validateStatus = attemptConfig.validateStatus ?? DEFAULT_CONFIG.validateStatus
+          if (!isSuccessStatus(response.status, validateStatus)) {
+            throw await createResponseError(response, attemptConfig, fetchRequest)
+          }
+
           // Apply response interceptors
           response = await applyResponseInterceptors(
             response,
             responseInterceptors,
             attemptConfig
           )
-
-          // Validate status
-          const validateStatus = attemptConfig.validateStatus ?? DEFAULT_CONFIG.validateStatus
-          if (!isSuccessStatus(response.status, validateStatus)) {
-            throw await createResponseError(response, attemptConfig, fetchRequest)
-          }
 
           // Process response (body is read while the timeout still applies)
           return await processResponse<T>(response, attemptConfig, fetchRequest)

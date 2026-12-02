@@ -153,20 +153,33 @@ describe('Request Core', () => {
       expect(JSON.parse(body)).toEqual({ name: 'original', transformed: true })
     })
 
-    it('should handle non-object transformed result', async () => {
+    it('should send a string returned by transformRequest as the body', async () => {
       const config: InternalRequestConfig = {
         url: 'https://api.example.com/users',
         method: 'POST',
         headers: new Headers(),
         json: { name: 'test' },
-        transformRequest: () => 'custom string', // Returns non-object
+        transformRequest: () => 'custom string',
       }
 
       const request = prepareRequest(config)
-      const body = await request.text()
 
-      // Since transform returns non-object, original serialized body is used
-      expect(body).toBe(JSON.stringify({ name: 'test' }))
+      expect(await request.text()).toBe('custom string')
+      expect(request.headers.get('Content-Type')).toBe('text/plain;charset=UTF-8')
+    })
+
+    it('should keep the original body when transformRequest returns no body', async () => {
+      const config: InternalRequestConfig = {
+        url: 'https://api.example.com/users',
+        method: 'POST',
+        headers: new Headers(),
+        json: { name: 'test' },
+        transformRequest: () => undefined,
+      }
+
+      const request = prepareRequest(config)
+
+      expect(await request.text()).toBe(JSON.stringify({ name: 'test' }))
     })
   })
 

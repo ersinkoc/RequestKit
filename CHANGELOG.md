@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Response interceptors follow axios: success handlers now run only for responses that pass
+  `validateStatus` (2xx by default). A response with any other status goes straight to the error
+  handlers as a `RequestError` (with `status`, `data` and `response`); before, success handlers
+  saw it first. Code that inspected `response.status` for errors in a success handler should move
+  that logic to the error handler, or widen `validateStatus`.
+- `transformRequest` can return the body itself, as in axios: a returned string, `Blob`,
+  `ArrayBuffer`, typed array, `FormData`, `URLSearchParams` or `ReadableStream` is sent as the
+  request body (before, anything but a plain object was ignored). Its `Content-Type` is derived
+  from the value (`text/plain;charset=UTF-8` for strings) unless the request sets one. A returned
+  array is now sent as JSON, like an object.
+
 ## [1.3.1] - 2026-12-02
 
 ### Fixed

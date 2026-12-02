@@ -12,8 +12,19 @@ import type {
 } from '../types.js'
 import { combineURLs, buildURL, isAbsoluteURL } from '../utils/url.js'
 import { deepMerge } from '../utils/merge.js'
-import { isFunction, isArray, isPlainObject, isStream } from '../utils/is.js'
-import { serializeBody, shouldHaveBody } from '../serializers/body.js'
+import {
+  isFunction,
+  isArray,
+  isPlainObject,
+  isStream,
+  isString,
+  isBlob,
+  isFormData,
+  isArrayBuffer,
+  isArrayBufferView,
+  isURLSearchParams,
+} from '../utils/is.js'
+import { getContentType, serializeBody, shouldHaveBody } from '../serializers/body.js'
 import { mergeHeaders, normalizeHeaders, setHeaderIfMissing } from '../serializers/headers.js'
 import { isHeaders } from '../utils/is.js'
 import { createError } from './error.js'
@@ -86,6 +97,19 @@ export function applyRequestTransform(
   return result
 }
 
+/** Values fetch accepts as a request body as-is */
+function isBodyInit(value: unknown): value is BodyInit {
+  return (
+    isString(value) ||
+    isBlob(value) ||
+    isFormData(value) ||
+    isArrayBuffer(value) ||
+    isArrayBufferView(value) ||
+    isURLSearchParams(value) ||
+    isStream(value)
+  )
+}
+
 /**
  * Merge request options with defaults
  */
@@ -130,6 +154,7 @@ export function prepareRequest(config: InternalRequestConfig): Request {
   // Serialize body
   let body: BodyInit | undefined
   let contentType: string | undefined
+  let transformedBody = false
 
   if (shouldHaveBody(config.method)) {
     const serialized = serializeBody(config)
@@ -145,14 +170,22 @@ export function prepareRequest(config: InternalRequestConfig): Request {
         config.headers
       )
 
-      // If transform returned something different, re-serialize
-      if (transformed !== body && isPlainObject(transformed)) {
-        body = JSON.stringify(transformed)
-        contentType = 'application/json;charset=UTF-8'
+      // A new object is sent as JSON; a string or other body type is sent as
+      // returned (like axios). Anything else keeps the original body.
+      if (transformed !== body) {
+        if (isPlainObject(transformed) || isArray(transformed)) {
+          body = JSON.stringify(transformed)
+          contentType = 'application/json;charset=UTF-8'
+        } else if (isBodyInit(transformed)) {
+          body = transformed
+          // undefined for FormData: fetch sets multipart/form-data with its boundary
+          contentType = getContentType(transformed)
+          transformedBody = true
+        }
       }
     }
 
-    contentType = contentType ?? serialized.contentType
+    if (!transformedBody) contentType = contentType ?? serialized.contentType
   }
 
   // Set content type if determined and not already set
