@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
 ### Fixed
 
 - `timeout: Infinity`, or any timeout above 2147483647 ms (about 24.8 days), aborted the request
