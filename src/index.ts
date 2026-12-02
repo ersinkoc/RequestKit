@@ -87,11 +87,7 @@ export {
 } from './utils/url.js'
 
 // ============ PARAMS UTILITIES ============
-export {
-  serializeParams,
-  parseParams,
-  createParamsSerializer,
-} from './serializers/params.js'
+export { serializeParams, parseParams, createParamsSerializer } from './serializers/params.js'
 
 // ============ HEADERS UTILITIES ============
 export {
@@ -106,11 +102,7 @@ export {
 } from './serializers/headers.js'
 
 // ============ BODY UTILITIES ============
-export {
-  getContentType,
-  objectToFormData,
-  objectToURLSearchParams,
-} from './serializers/body.js'
+export { getContentType, objectToFormData, objectToURLSearchParams } from './serializers/body.js'
 
 // ============ TYPE GUARDS ============
 export {
@@ -138,22 +130,10 @@ export {
 } from './utils/is.js'
 
 // ============ CANCEL UTILITIES ============
-export {
-  CancelToken,
-  isCancel,
-} from './features/cancel.js'
+export { CancelToken, isCancel } from './features/cancel.js'
 
 // ============ MERGE UTILITIES ============
-export {
-  deepMerge,
-  shallowMerge,
-  deepClone,
-  pick,
-  omit,
-} from './utils/merge.js'
+export { deepMerge, shallowMerge, deepClone, pick, omit } from './utils/merge.js'
 
 // ============ DELAY UTILITIES ============
-export {
-  delay,
-  abortableDelay,
-} from './utils/delay.js'
+export { delay, abortableDelay } from './utils/delay.js'

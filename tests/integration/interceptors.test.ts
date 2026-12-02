@@ -79,9 +79,7 @@ describe('Interceptors Integration', () => {
     })
 
     it('should eject interceptor', async () => {
-      mockFetch
-        .mockResolvedValueOnce(new Response('{}'))
-        .mockResolvedValueOnce(new Response('{}'))
+      mockFetch.mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(new Response('{}'))
 
       const client = createClient()
 
@@ -168,23 +166,18 @@ describe('Interceptors Integration', () => {
         throw error
       })
 
-      client.interceptors.response.use(
-        (response) => response,
-        errorHandler
-      )
+      client.interceptors.response.use((response) => response, errorHandler)
 
       await expect(client.get('https://api.example.com/test')).rejects.toThrow()
       expect(errorHandler).toHaveBeenCalled()
     })
 
     it('should allow error recovery', async () => {
-      mockFetch
-        .mockResolvedValueOnce(new Response('{}', { status: 401 }))
-        .mockResolvedValueOnce(
-          new Response(JSON.stringify({ recovered: true }), {
-            headers: { 'Content-Type': 'application/json' },
-          })
-        )
+      mockFetch.mockResolvedValueOnce(new Response('{}', { status: 401 })).mockResolvedValueOnce(
+        new Response(JSON.stringify({ recovered: true }), {
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
 
       const client = createClient()
 
@@ -416,7 +409,9 @@ describe('Interceptors Integration', () => {
         }
       )
 
-      await expect(client.get('https://api.example.com/test')).rejects.toThrow('Second error from rejected')
+      await expect(client.get('https://api.example.com/test')).rejects.toThrow(
+        'Second error from rejected'
+      )
     })
 
     it('should throw when response rejected handler returns non-Response', async () => {

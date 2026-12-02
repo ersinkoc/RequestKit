@@ -79,10 +79,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
 
     // Apply request interceptors
     try {
-      internalConfig = await applyRequestInterceptors(
-        internalConfig,
-        requestInterceptors
-      )
+      internalConfig = await applyRequestInterceptors(internalConfig, requestInterceptors)
     } catch (error) {
       defaults.onError?.(error as RequestError)
       throw error
@@ -99,7 +96,11 @@ export function createClient(config: ClientConfig = {}): RequestClient {
     const tokenController = internalConfig.cancelToken
       ? cancelTokenToAbortController(internalConfig.cancelToken)
       : undefined
-    const caller = linkSignals(internalConfig.signal, abortController?.signal, tokenController?.signal)
+    const caller = linkSignals(
+      internalConfig.signal,
+      abortController?.signal,
+      tokenController?.signal
+    )
     const callerSignal = caller.signal
     internalConfig.signal = callerSignal
 
@@ -119,12 +120,18 @@ export function createClient(config: ClientConfig = {}): RequestClient {
       if (timeout && timeout > 0 && timeout !== Infinity) {
         const controller = new AbortController()
         timeoutController = controller
-        timer = setTimeout(() => {
-          controller.abort(new DOMException(`Request timeout after ${timeout}ms`, 'TimeoutError'))
-        }, Math.min(timeout, MAX_TIMER_DELAY))
+        timer = setTimeout(
+          () => {
+            controller.abort(new DOMException(`Request timeout after ${timeout}ms`, 'TimeoutError'))
+          },
+          Math.min(timeout, MAX_TIMER_DELAY)
+        )
       }
       const attemptSignal = linkSignals(callerSignal, timeoutController?.signal)
-      const attemptConfig: InternalRequestConfig = { ...internalConfig, signal: attemptSignal.signal }
+      const attemptConfig: InternalRequestConfig = {
+        ...internalConfig,
+        signal: attemptSignal.signal,
+      }
 
       try {
         try {
@@ -155,11 +162,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
           }
 
           // Apply response interceptors
-          response = await applyResponseInterceptors(
-            response,
-            responseInterceptors,
-            attemptConfig
-          )
+          response = await applyResponseInterceptors(response, responseInterceptors, attemptConfig)
 
           // Process response (body is read while the timeout still applies)
           return await processResponse<T>(response, attemptConfig, fetchRequest)
@@ -168,7 +171,15 @@ export function createClient(config: ClientConfig = {}): RequestClient {
           if (isRequestError(caught)) {
             error = caught
           } else if (timeoutController?.signal.aborted && !callerSignal?.aborted) {
-            error = createError(`Request timeout after ${timeout}ms`, attemptConfig, 'ERR_TIMEOUT', fetchRequest, undefined, undefined, caught)
+            error = createError(
+              `Request timeout after ${timeout}ms`,
+              attemptConfig,
+              'ERR_TIMEOUT',
+              fetchRequest,
+              undefined,
+              undefined,
+              caught
+            )
           } else if (callerSignal?.aborted) {
             error = createCancelError(callerSignal.reason, attemptConfig, fetchRequest)
           } else {
@@ -184,11 +195,7 @@ export function createClient(config: ClientConfig = {}): RequestClient {
           defaults.onError?.(error)
 
           // Error interceptors may recover with a Response or replace the error
-          const recovered = await applyErrorInterceptors(
-            error,
-            responseInterceptors,
-            attemptConfig
-          )
+          const recovered = await applyErrorInterceptors(error, responseInterceptors, attemptConfig)
           return await processResponse<T>(recovered, attemptConfig, fetchRequest)
         }
       } finally {

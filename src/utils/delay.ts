@@ -6,7 +6,7 @@
  * Create a promise that resolves after specified milliseconds
  */
 export function delay(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 /**
@@ -23,10 +23,13 @@ export function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> 
 
     // Timers fire at once for delays above 2^31-1 ms (e.g. a far Retry-After
     // with maxDelay: Infinity); cap them instead.
-    const timeoutId = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, Math.min(ms, 2 ** 31 - 1))
+    const timeoutId = setTimeout(
+      () => {
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      },
+      Math.min(ms, 2 ** 31 - 1)
+    )
 
     const onAbort = () => {
       clearTimeout(timeoutId)
@@ -50,17 +53,10 @@ export function timeout(ms: number, message = 'Timeout'): Promise<never> {
 /**
  * Race a promise against a timeout
  */
-export function withTimeout<T>(
-  promise: Promise<T>,
-  ms: number,
-  message = 'Timeout'
-): Promise<T> {
+export function withTimeout<T>(promise: Promise<T>, ms: number, message = 'Timeout'): Promise<T> {
   if (ms <= 0) {
     return promise
   }
 
-  return Promise.race([
-    promise,
-    timeout(ms, message),
-  ])
+  return Promise.race([promise, timeout(ms, message)])
 }

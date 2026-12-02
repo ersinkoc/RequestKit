@@ -75,10 +75,7 @@ describe('React Integration', () => {
       )
 
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useRequest<{ id: number }>('/users/1'),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useRequest<{ id: number }>('/users/1'), { wrapper })
 
       expect(result.current.loading).toBe(true)
 
@@ -90,15 +87,10 @@ describe('React Integration', () => {
     })
 
     it('should handle errors', async () => {
-      mockFetch.mockResolvedValueOnce(
-        new Response('Not found', { status: 404 })
-      )
+      mockFetch.mockResolvedValueOnce(new Response('Not found', { status: 404 }))
 
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useRequest('/users/999', { manual: true }),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useRequest('/users/999', { manual: true }), { wrapper })
 
       await act(async () => {
         try {
@@ -171,10 +163,7 @@ describe('React Integration', () => {
       )
 
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery<{ name: string }>('/users/1'),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery<{ name: string }>('/users/1'), { wrapper })
 
       expect(result.current.loading).toBe(true)
 
@@ -187,10 +176,7 @@ describe('React Integration', () => {
 
     it('should not fetch when disabled', async () => {
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery('/users/1', { enabled: false }),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery('/users/1', { enabled: false }), { wrapper })
 
       await waitFor(() => {
         expect(result.current.loading).toBe(false)
@@ -213,10 +199,7 @@ describe('React Integration', () => {
         )
 
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery<{ count: number }>('/counter'),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery<{ count: number }>('/counter'), { wrapper })
 
       await waitFor(() => {
         expect(result.current.data).toEqual({ count: 1 })
@@ -237,10 +220,7 @@ describe('React Integration', () => {
       )
 
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery(() => '/users/1'),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery(() => '/users/1'), { wrapper })
 
       await waitFor(() => {
         expect(result.current.loading).toBe(false)
@@ -251,10 +231,7 @@ describe('React Integration', () => {
 
     it('should not fetch when URL function returns null', async () => {
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery(() => null),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery(() => null), { wrapper })
 
       await waitFor(() => {
         expect(result.current.loading).toBe(false)
@@ -276,9 +253,10 @@ describe('React Integration', () => {
       const wrapper = createWrapper(client)
 
       const { result } = renderHook(
-        () => useMutation<{ id: number; name: string }, { name: string }>(
-          (data) => client.post('/users', data)
-        ),
+        () =>
+          useMutation<{ id: number; name: string }, { name: string }>((data) =>
+            client.post('/users', data)
+          ),
         { wrapper }
       )
 
@@ -303,10 +281,10 @@ describe('React Integration', () => {
       const wrapper = createWrapper(client)
 
       const { result } = renderHook(
-        () => useMutation<{ id: number }, { name: string }>(
-          (data) => client.post('/users', data),
-          { onSuccess }
-        ),
+        () =>
+          useMutation<{ id: number }, { name: string }>((data) => client.post('/users', data), {
+            onSuccess,
+          }),
         { wrapper }
       )
 
@@ -321,36 +299,31 @@ describe('React Integration', () => {
       mockFetch.mockImplementation(async () => new Response('Error', { status: 500 }))
 
       const wrapper = createWrapper()
-      const { unmount } = renderHook(
-        () => useQuery('/test', { retry: 1 }),
-        { wrapper }
-      )
+      const { unmount } = renderHook(() => useQuery('/test', { retry: 1 }), { wrapper })
 
       await waitFor(() => {
         expect(mockFetch).toHaveBeenCalledTimes(1)
       })
       // Let the failure settle and the 1s retry get scheduled, then unmount.
-      await new Promise(resolve => setTimeout(resolve, 50))
+      await new Promise((resolve) => setTimeout(resolve, 50))
       unmount()
-      await new Promise(resolve => setTimeout(resolve, 1200))
+      await new Promise((resolve) => setTimeout(resolve, 1200))
 
       expect(mockFetch).toHaveBeenCalledTimes(1)
     })
 
     it('should call onError callback', async () => {
-      mockFetch.mockResolvedValueOnce(
-        new Response('Error', { status: 500 })
-      )
+      mockFetch.mockResolvedValueOnce(new Response('Error', { status: 500 }))
 
       const onError = vi.fn()
       const client = createTestClient()
       const wrapper = createWrapper(client)
 
       const { result } = renderHook(
-        () => useMutation<{ id: number }, { name: string }>(
-          (data) => client.post('/users', data),
-          { onError }
-        ),
+        () =>
+          useMutation<{ id: number }, { name: string }>((data) => client.post('/users', data), {
+            onError,
+          }),
         { wrapper }
       )
 
@@ -377,10 +350,10 @@ describe('React Integration', () => {
       const wrapper = createWrapper(client)
 
       const { result } = renderHook(
-        () => useMutation<{ id: number }, { name: string }>(
-          (data) => client.post('/users', data),
-          { onSettled }
-        ),
+        () =>
+          useMutation<{ id: number }, { name: string }>((data) => client.post('/users', data), {
+            onSettled,
+          }),
         { wrapper }
       )
 
@@ -402,10 +375,11 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
-          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
-          { getNextPageParam: (page) => page.nextCursor }
-        ),
+        () =>
+          useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
+            (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
+            { getNextPageParam: (page) => page.nextCursor }
+          ),
         { wrapper }
       )
 
@@ -433,10 +407,11 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
-          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
-          { getNextPageParam: (page) => page.nextCursor }
-        ),
+        () =>
+          useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
+            (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
+            { getNextPageParam: (page) => page.nextCursor }
+          ),
         { wrapper }
       )
 
@@ -455,13 +430,11 @@ describe('React Integration', () => {
     it('should not fetch when disabled', async () => {
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[] }>(
-          () => '/items',
-          {
+        () =>
+          useInfiniteQuery<{ items: number[] }>(() => '/items', {
             enabled: false,
             getNextPageParam: () => undefined,
-          }
-        ),
+          }),
         { wrapper }
       )
 
@@ -487,10 +460,10 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[] }>(
-          () => '/items',
-          { getNextPageParam: () => undefined }
-        ),
+        () =>
+          useInfiniteQuery<{ items: number[] }>(() => '/items', {
+            getNextPageParam: () => undefined,
+          }),
         { wrapper }
       )
 
@@ -506,21 +479,17 @@ describe('React Integration', () => {
     })
 
     it('should handle errors', async () => {
-      mockFetch.mockResolvedValueOnce(
-        new Response('Error', { status: 500 })
-      )
+      mockFetch.mockResolvedValueOnce(new Response('Error', { status: 500 }))
 
       const onError = vi.fn()
       const wrapper = createWrapper()
 
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[] }>(
-          () => '/items',
-          {
+        () =>
+          useInfiniteQuery<{ items: number[] }>(() => '/items', {
             getNextPageParam: () => undefined,
             onError,
-          }
-        ),
+          }),
         { wrapper }
       )
 
@@ -542,13 +511,11 @@ describe('React Integration', () => {
       const wrapper = createWrapper()
 
       renderHook(
-        () => useInfiniteQuery<{ items: number[] }>(
-          () => '/items',
-          {
+        () =>
+          useInfiniteQuery<{ items: number[] }>(() => '/items', {
             getNextPageParam: () => undefined,
             onSuccess,
-          }
-        ),
+          }),
         { wrapper }
       )
 
@@ -566,10 +533,11 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
-          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
-          { getNextPageParam: (page) => page.nextCursor }
-        ),
+        () =>
+          useInfiniteQuery<{ items: number[]; nextCursor?: string }>(
+            (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
+            { getNextPageParam: (page) => page.nextCursor }
+          ),
         { wrapper }
       )
 
@@ -609,13 +577,14 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[]; previousCursor?: string }>(
-          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
-          {
-            getNextPageParam: () => undefined,
-            getPreviousPageParam: (page) => page.previousCursor,
-          }
-        ),
+        () =>
+          useInfiniteQuery<{ items: number[]; previousCursor?: string }>(
+            (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
+            {
+              getNextPageParam: () => undefined,
+              getPreviousPageParam: (page) => page.previousCursor,
+            }
+          ),
         { wrapper }
       )
 
@@ -639,13 +608,14 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useInfiniteQuery<{ items: number[]; previousCursor?: string }>(
-          (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
-          {
-            getNextPageParam: () => undefined,
-            getPreviousPageParam: (page) => page.previousCursor,
-          }
-        ),
+        () =>
+          useInfiniteQuery<{ items: number[]; previousCursor?: string }>(
+            (cursor) => `/items?cursor=${(cursor as string | undefined) || ''}`,
+            {
+              getNextPageParam: () => undefined,
+              getPreviousPageParam: (page) => page.previousCursor,
+            }
+          ),
         { wrapper }
       )
 
@@ -673,37 +643,32 @@ describe('React Integration', () => {
 
   describe('useQuery extended', () => {
     it('should handle retry on error', async () => {
-      mockFetch
-        .mockResolvedValueOnce(new Response('Error', { status: 500 }))
-        .mockResolvedValueOnce(
-          new Response(JSON.stringify({ data: 'success' }), {
-            headers: { 'Content-Type': 'application/json' },
-          })
-        )
-
-      const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery<{ data: string }>('/test', { retry: 1 }),
-        { wrapper }
+      mockFetch.mockResolvedValueOnce(new Response('Error', { status: 500 })).mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: 'success' }), {
+          headers: { 'Content-Type': 'application/json' },
+        })
       )
 
-      await waitFor(() => {
-        expect(result.current.data).toEqual({ data: 'success' })
-      }, { timeout: 5000 })
+      const wrapper = createWrapper()
+      const { result } = renderHook(() => useQuery<{ data: string }>('/test', { retry: 1 }), {
+        wrapper,
+      })
+
+      await waitFor(
+        () => {
+          expect(result.current.data).toEqual({ data: 'success' })
+        },
+        { timeout: 5000 }
+      )
     })
 
     it('should call onError callback', async () => {
-      mockFetch.mockResolvedValueOnce(
-        new Response('Error', { status: 500 })
-      )
+      mockFetch.mockResolvedValueOnce(new Response('Error', { status: 500 }))
 
       const onError = vi.fn()
       const wrapper = createWrapper()
 
-      const { result } = renderHook(
-        () => useQuery('/test', { onError }),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery('/test', { onError }), { wrapper })
 
       await waitFor(() => {
         expect(result.current.error).toBeTruthy()
@@ -722,10 +687,7 @@ describe('React Integration', () => {
       const onSuccess = vi.fn()
       const wrapper = createWrapper()
 
-      renderHook(
-        () => useQuery<{ id: number }>('/test', { onSuccess }),
-        { wrapper }
-      )
+      renderHook(() => useQuery<{ id: number }>('/test', { onSuccess }), { wrapper })
 
       await waitFor(() => {
         expect(onSuccess).toHaveBeenCalledWith({ id: 1 })
@@ -740,10 +702,7 @@ describe('React Integration', () => {
       )
 
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery('/test', { staleTime: 1000 }),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery('/test', { staleTime: 1000 }), { wrapper })
 
       await waitFor(() => {
         expect(result.current.loading).toBe(false)
@@ -767,10 +726,7 @@ describe('React Integration', () => {
         )
 
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery<{ id: number }>('/test'),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery<{ id: number }>('/test'), { wrapper })
 
       await waitFor(() => {
         expect(result.current.data).toEqual({ id: 1 })
@@ -803,10 +759,11 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useQuery<{ id: number }>('/test', {
-          refetchOnWindowFocus: true,
-          staleTime: 0, // immediately stale
-        }),
+        () =>
+          useQuery<{ id: number }>('/test', {
+            refetchOnWindowFocus: true,
+            staleTime: 0, // immediately stale
+          }),
         { wrapper }
       )
 
@@ -839,10 +796,11 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useQuery<{ id: number }>('/test', {
-          refetchOnReconnect: true,
-          staleTime: 0,
-        }),
+        () =>
+          useQuery<{ id: number }>('/test', {
+            refetchOnReconnect: true,
+            staleTime: 0,
+          }),
         { wrapper }
       )
 
@@ -873,9 +831,10 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useQuery<{ count: number }>('/test', {
-          refetchInterval: 100,
-        }),
+        () =>
+          useQuery<{ count: number }>('/test', {
+            refetchInterval: 100,
+          }),
         { wrapper }
       )
 
@@ -887,9 +846,12 @@ describe('React Integration', () => {
       expect(result.current.data).toEqual({ count: 1 })
 
       // Wait for polling to trigger at least once more
-      await waitFor(() => {
-        expect(mockFetch.mock.calls.length).toBeGreaterThan(1)
-      }, { timeout: 500 })
+      await waitFor(
+        () => {
+          expect(mockFetch.mock.calls.length).toBeGreaterThan(1)
+        },
+        { timeout: 500 }
+      )
     })
 
     it('should not refetch on focus when not stale', async () => {
@@ -901,10 +863,11 @@ describe('React Integration', () => {
 
       const wrapper = createWrapper()
       const { result } = renderHook(
-        () => useQuery<{ id: number }>('/test', {
-          refetchOnWindowFocus: true,
-          staleTime: 60000, // Not stale for 60 seconds
-        }),
+        () =>
+          useQuery<{ id: number }>('/test', {
+            refetchOnWindowFocus: true,
+            staleTime: 60000, // Not stale for 60 seconds
+          }),
         { wrapper }
       )
 
@@ -939,9 +902,7 @@ describe('React Integration', () => {
       const wrapper = createWrapper(client)
 
       const { result } = renderHook(
-        () => useMutation<{ id: number }, { name: string }>(
-          (data) => client.post('/users', data)
-        ),
+        () => useMutation<{ id: number }, { name: string }>((data) => client.post('/users', data)),
         { wrapper }
       )
 
@@ -971,10 +932,10 @@ describe('React Integration', () => {
       const onSuccess = vi.fn()
 
       const { result } = renderHook(
-        () => useMutation<{ id: number }, { name: string }>(
-          (data) => client.post('/users', data),
-          { onSuccess }
-        ),
+        () =>
+          useMutation<{ id: number }, { name: string }>((data) => client.post('/users', data), {
+            onSuccess,
+          }),
         { wrapper }
       )
 
@@ -992,17 +953,14 @@ describe('React Integration', () => {
 
   describe('useRequest extended', () => {
     it('should call onError callback', async () => {
-      mockFetch.mockResolvedValueOnce(
-        new Response('Error', { status: 500 })
-      )
+      mockFetch.mockResolvedValueOnce(new Response('Error', { status: 500 }))
 
       const onError = vi.fn()
       const wrapper = createWrapper()
 
-      const { result } = renderHook(
-        () => useRequest('/test', { manual: true, onError }),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useRequest('/test', { manual: true, onError }), {
+        wrapper,
+      })
 
       await act(async () => {
         try {
@@ -1019,10 +977,7 @@ describe('React Integration', () => {
       mockFetch.mockImplementationOnce(() => new Promise(() => {}))
 
       const wrapper = createWrapper()
-      const { unmount } = renderHook(
-        () => useRequest('/test'),
-        { wrapper }
-      )
+      const { unmount } = renderHook(() => useRequest('/test'), { wrapper })
 
       // Unmount while request is pending
       unmount()
@@ -1034,10 +989,7 @@ describe('React Integration', () => {
   describe('useQuery edge cases', () => {
     it('should not fetch with empty URL', async () => {
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery(''),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery(''), { wrapper })
 
       // Should not be loading with empty URL
       await waitFor(() => {
@@ -1048,10 +1000,7 @@ describe('React Integration', () => {
 
     it('should not fetch when enabled is false', async () => {
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery('/test', { enabled: false }),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery('/test', { enabled: false }), { wrapper })
 
       await waitFor(() => {
         expect(result.current.loading).toBe(false)
@@ -1061,10 +1010,7 @@ describe('React Integration', () => {
 
     it('should handle refetch with empty URL gracefully', async () => {
       const wrapper = createWrapper()
-      const { result } = renderHook(
-        () => useQuery(''),
-        { wrapper }
-      )
+      const { result } = renderHook(() => useQuery(''), { wrapper })
 
       await waitFor(() => {
         expect(result.current.loading).toBe(false)
@@ -1083,10 +1029,7 @@ describe('React Integration', () => {
       mockFetch.mockImplementationOnce(() => new Promise(() => {}))
 
       const wrapper = createWrapper()
-      const { result, unmount } = renderHook(
-        () => useQuery('/test'),
-        { wrapper }
-      )
+      const { result, unmount } = renderHook(() => useQuery('/test'), { wrapper })
 
       // Wait for loading state
       await waitFor(() => {

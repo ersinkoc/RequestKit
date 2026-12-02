@@ -106,9 +106,8 @@ export function useInfiniteQuery<T = unknown>(
     const firstPage = state.pages[0]
 
     const nextParam = lastPage ? getNextPageParam(lastPage, state.pages) : undefined
-    const prevParam = firstPage && getPreviousPageParam
-      ? getPreviousPageParam(firstPage, state.pages)
-      : undefined
+    const prevParam =
+      firstPage && getPreviousPageParam ? getPreviousPageParam(firstPage, state.pages) : undefined
 
     return {
       hasNextPage: nextParam !== undefined,
@@ -128,16 +127,13 @@ export function useInfiniteQuery<T = unknown>(
   }, [])
 
   const fetchPage = useCallback(
-    async (
-      pageParam: unknown,
-      direction: 'next' | 'previous' | 'initial'
-    ): Promise<void> => {
+    async (pageParam: unknown, direction: 'next' | 'previous' | 'initial'): Promise<void> => {
       // Abort previous request
       abortControllerRef.current?.abort()
       abortControllerRef.current = new AbortController()
 
       if (mountedRef.current) {
-        setState(prev => ({
+        setState((prev) => ({
           ...prev,
           loading: direction === 'initial',
           isFetchingNextPage: direction === 'next',
@@ -154,7 +150,7 @@ export function useInfiniteQuery<T = unknown>(
         })
 
         if (mountedRef.current) {
-          setState(prev => {
+          setState((prev) => {
             let newPages: T[]
 
             if (direction === 'initial') {
@@ -188,7 +184,7 @@ export function useInfiniteQuery<T = unknown>(
         }
 
         if (mountedRef.current) {
-          setState(prev => ({
+          setState((prev) => ({
             ...prev,
             loading: false,
             isFetchingNextPage: false,
@@ -227,7 +223,7 @@ export function useInfiniteQuery<T = unknown>(
     if (enabled) {
       void fetchPage(undefined, 'initial')
     } else {
-      setState(prev => ({ ...prev, loading: false }))
+      setState((prev) => ({ ...prev, loading: false }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled])

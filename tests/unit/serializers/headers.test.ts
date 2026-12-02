@@ -36,7 +36,10 @@ describe('Headers Utilities', () => {
     })
 
     it('should skip null and undefined values', () => {
-      const normalized = normalizeHeaders({ 'Content-Type': null as any, 'Accept': 'application/json' })
+      const normalized = normalizeHeaders({
+        'Content-Type': null as any,
+        Accept: 'application/json',
+      })
       expect(normalized.has('Content-Type')).toBe(false)
       expect(normalized.get('Accept')).toBe('application/json')
     })
@@ -54,8 +57,8 @@ describe('Headers Utilities', () => {
     it('should merge multiple headers sources', () => {
       const merged = mergeHeaders(
         { 'Content-Type': 'text/plain' },
-        { 'Authorization': 'Bearer token' },
-        new Headers({ 'Accept': 'application/json' })
+        { Authorization: 'Bearer token' },
+        new Headers({ Accept: 'application/json' })
       )
 
       expect(merged.get('Content-Type')).toBe('text/plain')
@@ -74,8 +77,8 @@ describe('Headers Utilities', () => {
 
     it('should remove headers with empty string value', () => {
       const merged = mergeHeaders(
-        { 'Content-Type': 'application/json', 'Authorization': 'Bearer token' },
-        { 'Authorization': '' }
+        { 'Content-Type': 'application/json', Authorization: 'Bearer token' },
+        { Authorization: '' }
       )
 
       expect(merged.get('Content-Type')).toBe('application/json')
@@ -83,11 +86,9 @@ describe('Headers Utilities', () => {
     })
 
     it('should handle undefined sources', () => {
-      const merged = mergeHeaders(
-        { 'Content-Type': 'application/json' },
-        undefined,
-        { 'Accept': 'text/plain' }
-      )
+      const merged = mergeHeaders({ 'Content-Type': 'application/json' }, undefined, {
+        Accept: 'text/plain',
+      })
 
       expect(merged.get('Content-Type')).toBe('application/json')
       expect(merged.get('Accept')).toBe('text/plain')
@@ -98,14 +99,14 @@ describe('Headers Utilities', () => {
     it('should convert Headers to plain object', () => {
       const headers = new Headers({
         'Content-Type': 'application/json',
-        'Accept': 'text/plain',
+        Accept: 'text/plain',
       })
 
       const parsed = parseHeaders(headers)
 
       expect(parsed).toEqual({
         'content-type': 'application/json',
-        'accept': 'text/plain',
+        accept: 'text/plain',
       })
     })
   })
@@ -151,14 +152,16 @@ describe('Headers Utilities', () => {
     })
 
     it('should return undefined when header is not found in plain object', () => {
-      const headers = { 'Accept': 'application/json' }
+      const headers = { Accept: 'application/json' }
       expect(getHeader(headers, 'Content-Type')).toBeUndefined()
     })
 
     it('should return undefined for unknown header type', () => {
       // Create a value that is not Headers, not Array, and not PlainObject
       const headers = new Map([['Content-Type', 'application/json']])
-      expect(getHeader(headers as unknown as Record<string, string>, 'Content-Type')).toBeUndefined()
+      expect(
+        getHeader(headers as unknown as Record<string, string>, 'Content-Type')
+      ).toBeUndefined()
     })
   })
 

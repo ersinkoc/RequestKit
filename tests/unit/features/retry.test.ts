@@ -60,7 +60,12 @@ describe('Retry Utilities', () => {
     })
 
     it('should calculate exponential delay', () => {
-      const config = { ...DEFAULT_RETRY_CONFIG, limit: 3, delay: 1000, backoff: 'exponential' as const }
+      const config = {
+        ...DEFAULT_RETRY_CONFIG,
+        limit: 3,
+        delay: 1000,
+        backoff: 'exponential' as const,
+      }
 
       expect(calculateDelay(1, config)).toBe(1000)
       expect(calculateDelay(2, config)).toBe(2000)
@@ -68,7 +73,13 @@ describe('Retry Utilities', () => {
     })
 
     it('should respect maxDelay', () => {
-      const config = { ...DEFAULT_RETRY_CONFIG, limit: 10, delay: 1000, backoff: 'exponential' as const, maxDelay: 5000 }
+      const config = {
+        ...DEFAULT_RETRY_CONFIG,
+        limit: 10,
+        delay: 1000,
+        backoff: 'exponential' as const,
+        maxDelay: 5000,
+      }
 
       expect(calculateDelay(5, config)).toBe(5000) // 2^4 * 1000 = 16000 > 5000
     })
@@ -86,8 +97,12 @@ describe('Retry Utilities', () => {
 
     it('does not retry configuration or interceptor errors without a response', () => {
       const config = { ...DEFAULT_RETRY_CONFIG, limit: 3 }
-      expect(shouldRetry(createError('bad', mockConfig, 'ERR_BAD_REQUEST'), 1, config, 'GET')).toBe(false)
-      expect(shouldRetry(createError('slow', mockConfig, 'ERR_TIMEOUT'), 1, config, 'GET')).toBe(true)
+      expect(shouldRetry(createError('bad', mockConfig, 'ERR_BAD_REQUEST'), 1, config, 'GET')).toBe(
+        false
+      )
+      expect(shouldRetry(createError('slow', mockConfig, 'ERR_TIMEOUT'), 1, config, 'GET')).toBe(
+        true
+      )
     })
 
     it('matches lower-case methods', () => {
@@ -148,7 +163,9 @@ describe('Retry Utilities', () => {
 
     it('uses retryOn when statusCodes is not given', () => {
       expect(normalizeRetryConfig({ limit: 1, retryOn: [418] }).statusCodes).toEqual([418])
-      expect(normalizeRetryConfig({ limit: 1, retryOn: [418], statusCodes: [500] }).statusCodes).toEqual([500])
+      expect(
+        normalizeRetryConfig({ limit: 1, retryOn: [418], statusCodes: [500] }).statusCodes
+      ).toEqual([500])
     })
 
     it('ignores explicit undefined values', () => {
@@ -175,7 +192,8 @@ describe('Retry Utilities', () => {
 
     it('should retry on failure', async () => {
       const error = createError('Network error', mockConfig, 'ERR_NETWORK')
-      const fn = vi.fn()
+      const fn = vi
+        .fn()
         .mockRejectedValueOnce(error)
         .mockRejectedValueOnce(error)
         .mockResolvedValueOnce('success')
@@ -203,9 +221,7 @@ describe('Retry Utilities', () => {
     it('should call onRetry callback', async () => {
       const onRetry = vi.fn()
       const error = createError('Network error', mockConfig, 'ERR_NETWORK')
-      const fn = vi.fn()
-        .mockRejectedValueOnce(error)
-        .mockResolvedValueOnce('success')
+      const fn = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce('success')
 
       const resultPromise = withRetry(fn, { limit: 2, delay: 100, onRetry }, mockConfig)
 
@@ -230,7 +246,7 @@ describe('Retry Utilities', () => {
       const resultPromise = withRetry(fn, { limit: 3, delay: 50 }, configWithSignal)
 
       // Wait for first call to fail
-      await new Promise(resolve => setTimeout(resolve, 10))
+      await new Promise((resolve) => setTimeout(resolve, 10))
 
       // Abort during delay
       controller.abort()
@@ -251,7 +267,9 @@ describe('Retry Utilities', () => {
       const fn = vi.fn().mockRejectedValue(error)
 
       // POST is not in default retryable methods, so it should throw after first failure
-      await expect(withRetry(fn, { limit: 3, delay: 100 }, postConfig)).rejects.toThrow('Network error')
+      await expect(withRetry(fn, { limit: 3, delay: 100 }, postConfig)).rejects.toThrow(
+        'Network error'
+      )
       expect(fn).toHaveBeenCalledTimes(1)
     })
 
@@ -260,10 +278,11 @@ describe('Retry Utilities', () => {
       const fn = vi.fn().mockRejectedValue(error)
 
       // retryCondition always returns false
-      await expect(withRetry(fn, { limit: 3, delay: 100, retryCondition: () => false }, mockConfig)).rejects.toThrow('Network error')
+      await expect(
+        withRetry(fn, { limit: 3, delay: 100, retryCondition: () => false }, mockConfig)
+      ).rejects.toThrow('Network error')
       expect(fn).toHaveBeenCalledTimes(1)
     })
-
   })
 
   describe('getRetryAfterDelay', () => {

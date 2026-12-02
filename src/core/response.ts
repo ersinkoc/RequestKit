@@ -2,12 +2,7 @@
  * Response handling utilities
  */
 
-import type {
-  ResponseType,
-  InternalRequestConfig,
-  RequestResponse,
-  TransformFn,
-} from '../types.js'
+import type { ResponseType, InternalRequestConfig, RequestResponse, TransformFn } from '../types.js'
 import { isFunction, isArray } from '../utils/is.js'
 
 /**
@@ -38,11 +33,7 @@ export async function parseResponse<T>(
     default: {
       // If content-length is 0 or status is 204, return undefined
       const contentLength = response.headers.get('content-length')
-      if (
-        contentLength === '0' ||
-        response.status === 204 ||
-        response.status === 205
-      ) {
+      if (contentLength === '0' || response.status === 204 || response.status === 205) {
         return undefined as T
       }
 

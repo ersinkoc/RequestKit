@@ -4,11 +4,7 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type {
-  RequestError,
-  UseMutationOptions,
-  UseMutationResult,
-} from '../../../types.js'
+import type { RequestError, UseMutationOptions, UseMutationResult } from '../../../types.js'
 import { isCancelError } from '../../../core/error.js'
 import { useClient } from './useClient.js'
 
@@ -90,7 +86,7 @@ export function useMutation<T = unknown, V = void>(
       abortControllerRef.current = new AbortController()
 
       if (mountedRef.current) {
-        setState(prev => ({ ...prev, loading: true, error: null }))
+        setState((prev) => ({ ...prev, loading: true, error: null }))
       }
 
       try {
@@ -109,7 +105,7 @@ export function useMutation<T = unknown, V = void>(
 
         // Don't update state for canceled requests
         if (!isCancelError(error) && mountedRef.current) {
-          setState(prev => ({ ...prev, loading: false, error: requestError }))
+          setState((prev) => ({ ...prev, loading: false, error: requestError }))
         }
 
         onError?.(requestError, variables)

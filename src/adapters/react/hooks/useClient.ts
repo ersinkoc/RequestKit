@@ -31,7 +31,7 @@ export function useClient(): RequestClient {
   if (!client) {
     throw new Error(
       'useClient must be used within a RequestProvider. ' +
-      'Make sure to wrap your component tree with <RequestProvider client={client}>.'
+        'Make sure to wrap your component tree with <RequestProvider client={client}>.'
     )
   }
 

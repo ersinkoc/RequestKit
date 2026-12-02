@@ -39,7 +39,9 @@ async function startServer(host: string): Promise<TestServer> {
     last.set(path, req)
     res.on('close', () => closed.set(path, !res.writableFinished))
     let body = ''
-    req.on('data', (chunk: Buffer) => { body += chunk.toString() })
+    req.on('data', (chunk: Buffer) => {
+      body += chunk.toString()
+    })
     req.on('end', () => {
       const handler = routes.get(path)
       if (handler) {
@@ -50,7 +52,7 @@ async function startServer(host: string): Promise<TestServer> {
       }
     })
   })
-  await new Promise<void>(resolve => server.listen(0, host, resolve))
+  await new Promise<void>((resolve) => server.listen(0, host, resolve))
   const { port } = server.address() as AddressInfo
   return {
     server,
@@ -58,11 +60,18 @@ async function startServer(host: string): Promise<TestServer> {
     hits,
     last,
     closed,
-    route: (path, handler) => { routes.set(path, handler) },
+    route: (path, handler) => {
+      routes.set(path, handler)
+    },
   }
 }
 
-const json = (res: ServerResponse, status: number, value: unknown, headers: Record<string, string> = {}) => {
+const json = (
+  res: ServerResponse,
+  status: number,
+  value: unknown,
+  headers: Record<string, string> = {}
+) => {
   res.writeHead(status, { 'content-type': 'application/json', ...headers })
   res.end(JSON.stringify(value))
 }
@@ -72,18 +81,27 @@ function trackTimers(ms: number) {
   const armed = new Set<unknown>()
   const realSet = globalThis.setTimeout
   const realClear = globalThis.clearTimeout
-  const setSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, delay?: number, ...args: unknown[]) => {
+  const setSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+    fn: () => void,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
     const id = realSet(fn, delay, ...args)
     if (delay === ms) armed.add(id)
     return id
   }) as typeof setTimeout)
-  const clearSpy = vi.spyOn(globalThis, 'clearTimeout').mockImplementation(((id?: Parameters<typeof clearTimeout>[0]) => {
-    armed.delete(id)
-    realClear(id)
-  }))
+  const clearSpy = vi
+    .spyOn(globalThis, 'clearTimeout')
+    .mockImplementation((id?: Parameters<typeof clearTimeout>[0]) => {
+      armed.delete(id)
+      realClear(id)
+    })
   return {
     pending: () => armed.size,
-    restore: () => { setSpy.mockRestore(); clearSpy.mockRestore() },
+    restore: () => {
+      setSpy.mockRestore()
+      clearSpy.mockRestore()
+    },
   }
 }
 
@@ -104,12 +122,22 @@ beforeAll(async () => {
   b = await startServer('127.0.0.1')
 
   a.route('/ok', (_req, res) => json(res, 200, { ok: true }))
-  a.route('/echo', (req, res, body) => json(res, 200, { headers: req.headers, url: req.url, method: req.method, body }))
-  a.route('/slow', (_req, res) => { setTimeout(() => { if (!res.destroyed) json(res, 200, { late: true }) }, 400) })
-  a.route('/hang', () => { /* never answers */ })
+  a.route('/echo', (req, res, body) =>
+    json(res, 200, { headers: req.headers, url: req.url, method: req.method, body })
+  )
+  a.route('/slow', (_req, res) => {
+    setTimeout(() => {
+      if (!res.destroyed) json(res, 200, { late: true })
+    }, 400)
+  })
+  a.route('/hang', () => {
+    /* never answers */
+  })
   a.route('/503', (_req, res) => json(res, 503, { busy: true }))
   a.route('/503-retry-after', (_req, res) => json(res, 503, { busy: true }, { 'Retry-After': '1' }))
-  a.route('/429-date', (_req, res) => json(res, 429, {}, { 'Retry-After': new Date(Date.now() + 1500).toUTCString() }))
+  a.route('/429-date', (_req, res) =>
+    json(res, 429, {}, { 'Retry-After': new Date(Date.now() + 1500).toUTCString() })
+  )
   a.route('/flaky', (_req, res) => {
     const n = a.hits.get('/flaky') ?? 0
     if (n <= 3) json(res, 503, {})
@@ -117,18 +145,33 @@ beforeAll(async () => {
   })
   a.route('/400', (_req, res) => json(res, 400, { message: 'bad' }))
   a.route('/408', (_req, res) => json(res, 408, {}))
-  a.route('/500-text', (_req, res) => { res.writeHead(500, { 'content-type': 'text/html' }); res.end('<h1>oops</h1>') })
-  a.route('/empty-json', (_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end() })
-  a.route('/204', (_req, res) => { res.writeHead(204); res.end() })
-  a.route('/redirect-cross', (_req, res) => { res.writeHead(302, { Location: `${b.origin}/echo` }); res.end() })
-  a.route('/redirect-same', (_req, res) => { res.writeHead(302, { Location: '/echo' }); res.end() })
+  a.route('/500-text', (_req, res) => {
+    res.writeHead(500, { 'content-type': 'text/html' })
+    res.end('<h1>oops</h1>')
+  })
+  a.route('/empty-json', (_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end()
+  })
+  a.route('/204', (_req, res) => {
+    res.writeHead(204)
+    res.end()
+  })
+  a.route('/redirect-cross', (_req, res) => {
+    res.writeHead(302, { Location: `${b.origin}/echo` })
+    res.end()
+  })
+  a.route('/redirect-same', (_req, res) => {
+    res.writeHead(302, { Location: '/echo' })
+    res.end()
+  })
   b.route('/echo', (req, res) => json(res, 200, { headers: req.headers }))
 })
 
 afterAll(async () => {
   for (const s of [a, b]) {
     s.server.closeAllConnections()
-    await new Promise(resolve => s.server.close(resolve))
+    await new Promise((resolve) => s.server.close(resolve))
   }
 })
 
@@ -150,7 +193,10 @@ describe('timeouts', () => {
     expect(Date.now() - started).toBeLessThan(1000)
     expect(a.hits.get('/hang')).toBe(1)
     // The server sees the aborted connection close shortly after
-    await vi.waitFor(() => expect(a.closed.get('/hang')).toBe(true), { timeout: 2000, interval: 10 })
+    await vi.waitFor(() => expect(a.closed.get('/hang')).toBe(true), {
+      timeout: 2000,
+      interval: 10,
+    })
   })
 
   it('clears its timer once the request succeeds', async () => {
@@ -200,8 +246,18 @@ describe('timeouts', () => {
     let removed = 0
     const add = controller.signal.addEventListener.bind(controller.signal)
     const remove = controller.signal.removeEventListener.bind(controller.signal)
-    controller.signal.addEventListener = ((...args: Parameters<AbortSignal['addEventListener']>) => { added++; add(...args) }) as AbortSignal['addEventListener']
-    controller.signal.removeEventListener = ((...args: Parameters<AbortSignal['removeEventListener']>) => { removed++; remove(...args) }) as AbortSignal['removeEventListener']
+    controller.signal.addEventListener = ((
+      ...args: Parameters<AbortSignal['addEventListener']>
+    ) => {
+      added++
+      add(...args)
+    }) as AbortSignal['addEventListener']
+    controller.signal.removeEventListener = ((
+      ...args: Parameters<AbortSignal['removeEventListener']>
+    ) => {
+      removed++
+      remove(...args)
+    }) as AbortSignal['removeEventListener']
     const api = createClient({ baseURL: a.origin, timeout: 5_000 })
     for (let i = 0; i < 5; i++) await api.get('/ok', { signal: controller.signal })
     expect(added).toBeGreaterThan(0)
@@ -221,7 +277,10 @@ describe('cancellation', () => {
 
   it('cancel() of a cancelable request rejects with ERR_CANCELED and is not retried', async () => {
     const api = createClient({ baseURL: a.origin, retry: { limit: 3, delay: 1 } })
-    const request = (await api.request('/hang', { cancelable: true })) as unknown as { data: Promise<unknown>; cancel: () => void }
+    const request = (await api.request('/hang', { cancelable: true })) as unknown as {
+      data: Promise<unknown>
+      cancel: () => void
+    }
     setTimeout(() => request.cancel(), 30)
     const { error } = await settle(request.data)
     expect(error?.code).toBe('ERR_CANCELED')
@@ -261,7 +320,9 @@ describe('cancellation', () => {
 
   it('does not leave unhandled rejections behind', async () => {
     const unhandled: unknown[] = []
-    const onUnhandled = (reason: unknown) => { unhandled.push(reason) }
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason)
+    }
     process.on('unhandledRejection', onUnhandled)
     try {
       const api = createClient({ baseURL: a.origin, timeout: 30, retry: { limit: 1, delay: 1 } })
@@ -270,7 +331,7 @@ describe('cancellation', () => {
       const p = settle(api.get('/hang', { cancelToken: source.token, timeout: 0 }))
       source.cancel()
       await p
-      await new Promise(resolve => setTimeout(resolve, 50))
+      await new Promise((resolve) => setTimeout(resolve, 50))
     } finally {
       process.off('unhandledRejection', onUnhandled)
     }
@@ -339,7 +400,10 @@ describe('retry', () => {
   })
 
   it('does not retry a request whose stream body was already consumed', async () => {
-    const api = createClient({ baseURL: a.origin, retry: { limit: 2, delay: 1, methods: ['POST'] } })
+    const api = createClient({
+      baseURL: a.origin,
+      retry: { limit: 2, delay: 1, methods: ['POST'] },
+    })
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(new TextEncoder().encode('payload'))
@@ -359,7 +423,10 @@ describe('retry', () => {
       else json(res, 200, { ok: true })
     })
     seen = []
-    const api = createClient({ baseURL: a.origin, retry: { limit: 1, delay: 1, methods: ['POST'] } })
+    const api = createClient({
+      baseURL: a.origin,
+      retry: { limit: 1, delay: 1, methods: ['POST'] },
+    })
     await expect(api.post('/flaky-post', { n: 1 })).resolves.toEqual({ ok: true })
     expect(seen).toEqual(['{"n":1}', '{"n":1}'])
   })
@@ -368,7 +435,12 @@ describe('retry', () => {
 describe('interceptors', () => {
   it('propagates an error thrown by a response error interceptor', async () => {
     const api = createClient({ baseURL: a.origin })
-    api.interceptors.response.use(r => r, error => { throw new Error(`mapped ${error.status}`) })
+    api.interceptors.response.use(
+      (r) => r,
+      (error) => {
+        throw new Error(`mapped ${error.status}`)
+      }
+    )
     const { error } = await settle(api.get('/400'))
     expect(error?.message).toBe('mapped 400')
     expect(isRequestError(error)).toBe(true)
@@ -378,7 +450,13 @@ describe('interceptors', () => {
   it('propagates a RequestError returned via Promise.reject unchanged', async () => {
     const api = createClient({ baseURL: a.origin })
     const seen: RequestError[] = []
-    api.interceptors.response.use(r => r, error => { seen.push(error); return Promise.reject(error) })
+    api.interceptors.response.use(
+      (r) => r,
+      (error) => {
+        seen.push(error)
+        return Promise.reject(error)
+      }
+    )
     const { error } = await settle(api.get('/400'))
     expect(error).toBe(seen[0])
     expect(error?.status).toBe(400)
@@ -386,7 +464,9 @@ describe('interceptors', () => {
 
   it('rejects with a real Error when a request interceptor throws', async () => {
     const api = createClient({ baseURL: a.origin })
-    api.interceptors.request.use(() => { throw new Error('no token') })
+    api.interceptors.request.use(() => {
+      throw new Error('no token')
+    })
     const { error } = await settle(api.get('/ok'))
     expect(error).toBeInstanceOf(Error)
     expect(isRequestError(error)).toBe(true)
@@ -398,17 +478,29 @@ describe('interceptors', () => {
   it('runs request interceptors in insertion order and response interceptors in reverse', async () => {
     const order: string[] = []
     const api = createClient({ baseURL: a.origin })
-    api.interceptors.request.use(c => { order.push('req1'); return c })
-    api.interceptors.request.use(c => { order.push('req2'); return c })
-    api.interceptors.response.use(r => { order.push('res1'); return r })
-    api.interceptors.response.use(r => { order.push('res2'); return r })
+    api.interceptors.request.use((c) => {
+      order.push('req1')
+      return c
+    })
+    api.interceptors.request.use((c) => {
+      order.push('req2')
+      return c
+    })
+    api.interceptors.response.use((r) => {
+      order.push('res1')
+      return r
+    })
+    api.interceptors.response.use((r) => {
+      order.push('res2')
+      return r
+    })
     await api.get('/ok')
     expect(order).toEqual(['req1', 'req2', 'res2', 'res1'])
   })
 
   it('README example: headers.set() in a request interceptor keeps default headers', async () => {
     const api = createClient({ baseURL: a.origin, headers: { Authorization: 'Bearer t' } })
-    api.interceptors.request.use(config => {
+    api.interceptors.request.use((config) => {
       config.headers.set('X-Request-Id', 'abc')
       return config
     })
@@ -419,11 +511,13 @@ describe('interceptors', () => {
 
   it('accepts a plain header object assigned by an interceptor', async () => {
     const api = createClient({ baseURL: a.origin })
-    api.interceptors.request.use(config => {
+    api.interceptors.request.use((config) => {
       ;(config as unknown as { headers: Record<string, string> }).headers = { 'X-Plain': '1' }
       return config
     })
-    const result = await api.post<{ headers: Record<string, string>; body: string }>('/echo', { a: 1 })
+    const result = await api.post<{ headers: Record<string, string>; body: string }>('/echo', {
+      a: 1,
+    })
     expect(result.headers['x-plain']).toBe('1')
     expect(result.headers['content-type']).toBe('application/json;charset=UTF-8')
     expect(result.body).toBe('{"a":1}')
@@ -447,7 +541,9 @@ describe('URLs and headers', () => {
     const result = await api.get<{ url: string }>('/echo?pre=%20x', {
       params: { q: 'a&b=c d/é%', tags: ['x', 'y'], skip: undefined, nil: null, filter: { a: 1 } },
     })
-    expect(result.url).toBe('/echo?pre=%20x&q=a%26b%3Dc%20d%2F%C3%A9%25&tags=x&tags=y&filter=%7B%22a%22%3A1%7D')
+    expect(result.url).toBe(
+      '/echo?pre=%20x&q=a%26b%3Dc%20d%2F%C3%A9%25&tags=x&tags=y&filter=%7B%22a%22%3A1%7D'
+    )
     const query = new URL(result.url, 'http://x').searchParams
     expect(query.get('q')).toBe('a&b=c d/é%')
     expect(query.getAll('tags')).toEqual(['x', 'y'])
@@ -460,7 +556,11 @@ describe('URLs and headers', () => {
   })
 
   it('rejects absolute and protocol-relative URLs when allowAbsoluteUrls is false', async () => {
-    const api = createClient({ baseURL: a.origin, allowAbsoluteUrls: false, headers: { Authorization: 'Bearer secret' } })
+    const api = createClient({
+      baseURL: a.origin,
+      allowAbsoluteUrls: false,
+      headers: { Authorization: 'Bearer secret' },
+    })
     for (const url of [`${b.origin}/echo`, `//${new URL(b.origin).host}/echo`]) {
       const { error } = await settle(api.get(url))
       expect(error?.code).toBe('ERR_BAD_REQUEST')
@@ -470,7 +570,10 @@ describe('URLs and headers', () => {
   })
 
   it('merges headers case-insensitively', async () => {
-    const api = createClient({ baseURL: a.origin, headers: { 'X-Token': 'default', accept: 'text/plain' } })
+    const api = createClient({
+      baseURL: a.origin,
+      headers: { 'X-Token': 'default', accept: 'text/plain' },
+    })
     const result = await api.get<{ headers: Record<string, string> }>('/echo', {
       headers: { 'x-token': 'override', Accept: 'application/json' },
     })
@@ -479,7 +582,10 @@ describe('URLs and headers', () => {
   })
 
   it('keeps Headers-instance defaults when a client is extended', async () => {
-    const api = createClient({ baseURL: a.origin, headers: new Headers({ Authorization: 'Bearer t' }) })
+    const api = createClient({
+      baseURL: a.origin,
+      headers: new Headers({ Authorization: 'Bearer t' }),
+    })
     const child = api.extend({ headers: { 'X-Child': '1' } })
     const result = await child.get<{ headers: Record<string, string> }>('/echo')
     expect(result.headers.authorization).toBe('Bearer t')
@@ -487,7 +593,10 @@ describe('URLs and headers', () => {
   })
 
   it('does not forward Authorization or Cookie on a cross-origin redirect', async () => {
-    const api = createClient({ baseURL: a.origin, headers: { Authorization: 'Bearer secret', Cookie: 'sid=1' } })
+    const api = createClient({
+      baseURL: a.origin,
+      headers: { Authorization: 'Bearer secret', Cookie: 'sid=1' },
+    })
     const cross = await api.get<{ headers: Record<string, string> }>('/redirect-cross')
     expect(cross.headers.authorization).toBeUndefined()
     expect(cross.headers.cookie).toBeUndefined()
@@ -514,7 +623,10 @@ describe('response parsing and errors', () => {
   })
 
   it('does not print request headers when an error is logged or serialized', async () => {
-    const api = createClient({ baseURL: a.origin, headers: { Authorization: 'Bearer SECRET-TOKEN' } })
+    const api = createClient({
+      baseURL: a.origin,
+      headers: { Authorization: 'Bearer SECRET-TOKEN' },
+    })
     const { error } = await settle(api.get('/400'))
     expect(inspect(error, { depth: 10 })).not.toContain('SECRET-TOKEN')
     expect(JSON.stringify(error)).not.toContain('SECRET-TOKEN')
@@ -530,7 +642,7 @@ describe('progress', () => {
     const api = createClient({ baseURL: a.origin })
     const events: number[] = []
     const result = await api.post<{ body: string }>('/echo', 'x'.repeat(5000), {
-      onUploadProgress: progress => events.push(progress.percent),
+      onUploadProgress: (progress) => events.push(progress.percent),
     })
     expect(result.body).toBe('x'.repeat(5000))
     expect(events[0]).toBe(0)
@@ -540,12 +652,19 @@ describe('progress', () => {
 
 describe('config merging', () => {
   it('ignores __proto__ and constructor keys', () => {
-    const merged = deepMerge<Record<string, unknown>>({}, JSON.parse('{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}},"ok":1}'))
+    const merged = deepMerge<Record<string, unknown>>(
+      {},
+      JSON.parse(
+        '{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}},"ok":1}'
+      )
+    )
     expect(Object.getPrototypeOf(merged)).toBe(Object.prototype)
     expect(merged.polluted).toBeUndefined()
     expect(merged.ok).toBe(1)
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
-    const cloned = deepClone(JSON.parse('{"__proto__":{"polluted":"yes"}}') as Record<string, unknown>)
+    const cloned = deepClone(
+      JSON.parse('{"__proto__":{"polluted":"yes"}}') as Record<string, unknown>
+    )
     expect(Object.getPrototypeOf(cloned)).toBe(Object.prototype)
     expect(cloned.polluted).toBeUndefined()
   })

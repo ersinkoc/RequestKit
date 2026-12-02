@@ -7,9 +7,7 @@ import { isHeaders, isPlainObject, isArray } from '../utils/is.js'
 /**
  * Normalize various header input types to Headers object
  */
-export function normalizeHeaders(
-  headers?: HeadersInit | Record<string, string>
-): Headers {
+export function normalizeHeaders(headers?: HeadersInit | Record<string, string>): Headers {
   if (!headers) {
     return new Headers()
   }
@@ -84,11 +82,7 @@ export function parseHeaders(headers: Headers): Record<string, string> {
 /**
  * Set header if not already present
  */
-export function setHeaderIfMissing(
-  headers: Headers,
-  key: string,
-  value: string
-): void {
+export function setHeaderIfMissing(headers: Headers, key: string, value: string): void {
   if (!headers.has(key)) {
     headers.set(key, value)
   }
@@ -112,9 +106,7 @@ export function getHeader(
   const lowerKey = key.toLowerCase()
 
   if (isArray(headers)) {
-    const found = headers.find(
-      ([k]) => k.toLowerCase() === lowerKey
-    )
+    const found = headers.find(([k]) => k.toLowerCase() === lowerKey)
     return found?.[1]
   }
 

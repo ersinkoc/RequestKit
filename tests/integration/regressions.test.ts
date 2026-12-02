@@ -61,9 +61,13 @@ describe('regressions (1.3.0)', () => {
         },
       })
       await client.post('http://example.test/', { a: 1 }, { transformRequest: () => 'a=1' })
-      await client.post('http://example.test/', { a: 1 }, {
-        transformRequest: () => new URLSearchParams({ x: '1' }),
-      })
+      await client.post(
+        'http://example.test/',
+        { a: 1 },
+        {
+          transformRequest: () => new URLSearchParams({ x: '1' }),
+        }
+      )
       expect(bodies).toEqual(['a=1', 'x=1'])
     })
   })

@@ -124,7 +124,10 @@ describe('Error Utilities', () => {
     })
 
     it('should create error from 500 response', async () => {
-      const response = new Response('Server error', { status: 500, statusText: 'Internal Server Error' })
+      const response = new Response('Server error', {
+        status: 500,
+        statusText: 'Internal Server Error',
+      })
       const error = await createResponseError(response, mockConfig)
 
       expect(error.status).toBe(500)
@@ -225,7 +228,13 @@ describe('Error Utilities', () => {
   describe('getErrorStatus', () => {
     it('should return status from RequestError', () => {
       const response = new Response(null, { status: 404 })
-      const error = new RequestErrorImpl('Not found', mockConfig, 'ERR_BAD_REQUEST', undefined, response)
+      const error = new RequestErrorImpl(
+        'Not found',
+        mockConfig,
+        'ERR_BAD_REQUEST',
+        undefined,
+        response
+      )
       expect(getErrorStatus(error)).toBe(404)
     })
 

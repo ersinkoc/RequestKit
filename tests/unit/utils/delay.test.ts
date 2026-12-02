@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import {
-  delay,
-  abortableDelay,
-  timeout,
-  withTimeout,
-} from '../../../src/utils/delay'
+import { delay, abortableDelay, timeout, withTimeout } from '../../../src/utils/delay'
 
 describe('Delay Utilities', () => {
   beforeEach(() => {

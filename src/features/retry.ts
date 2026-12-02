@@ -43,11 +43,11 @@ export function normalizeRetryConfig(
   const normalized: NormalizedRetryConfig = { ...DEFAULT_RETRY_CONFIG }
   for (const [key, value] of Object.entries(rest)) {
     if (value !== undefined) {
-      (normalized as unknown as Record<string, unknown>)[key] = value
+      ;(normalized as unknown as Record<string, unknown>)[key] = value
     }
   }
   normalized.methods = (config.methods ?? DEFAULT_RETRY_CONFIG.methods).map(
-    method => method.toUpperCase() as HttpMethod
+    (method) => method.toUpperCase() as HttpMethod
   )
   // `retryOn` is the documented alias of `statusCodes`.
   normalized.statusCodes = config.statusCodes ?? retryOn ?? DEFAULT_RETRY_CONFIG.statusCodes
@@ -111,7 +111,11 @@ export function shouldRetry(
     if (!config.statusCodes.includes(error.status)) {
       return false
     }
-  } else if (error.code !== undefined && error.code !== 'ERR_NETWORK' && error.code !== 'ERR_TIMEOUT') {
+  } else if (
+    error.code !== undefined &&
+    error.code !== 'ERR_NETWORK' &&
+    error.code !== 'ERR_TIMEOUT'
+  ) {
     // Errors without a response are only retried when the transport failed
     // or timed out, not for configuration or interceptor errors.
     return false
@@ -169,10 +173,13 @@ export async function withRetry<T>(
       }
 
       // Honor Retry-After (seconds or HTTP date), capped by maxDelay
-      const retryAfter = requestError.response ? getRetryAfterDelay(requestError.response) : undefined
-      const retryDelay = retryAfter !== undefined
-        ? Math.min(retryAfter, config.maxDelay)
-        : calculateDelay(attempt, config)
+      const retryAfter = requestError.response
+        ? getRetryAfterDelay(requestError.response)
+        : undefined
+      const retryDelay =
+        retryAfter !== undefined
+          ? Math.min(retryAfter, config.maxDelay)
+          : calculateDelay(attempt, config)
 
       // Call onRetry callback
       config.onRetry(attempt, requestError, requestConfig)

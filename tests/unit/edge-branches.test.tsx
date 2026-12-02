@@ -16,11 +16,19 @@ import { createClient } from '../../src/core/client'
 import { createNetworkError } from '../../src/core/error'
 import { parseParams, serializeParams } from '../../src/serializers/params'
 import { objectToURLSearchParams, serializeBody } from '../../src/serializers/body'
-import { createProgressStream, trackDownloadProgress, getBodySize } from '../../src/features/progress'
+import {
+  createProgressStream,
+  trackDownloadProgress,
+  getBodySize,
+} from '../../src/features/progress'
 import { abortableDelay } from '../../src/utils/delay'
 import type { InternalRequestConfig } from '../../src/types'
 
-const config = { url: '/x', method: 'GET', headers: new Headers() } as unknown as InternalRequestConfig
+const config = {
+  url: '/x',
+  method: 'GET',
+  headers: new Headers(),
+} as unknown as InternalRequestConfig
 
 async function drain(stream: ReadableStream<Uint8Array>): Promise<number> {
   const reader = stream.getReader()
@@ -143,13 +151,18 @@ describe('useMutation.mutate', () => {
 describe('config merging', () => {
   it('defaults the url to an empty string and skips undefined values', () => {
     expect(mergeConfig({}).url).toBe('')
-    expect(deepMerge<Record<string, unknown>>({ a: 1 }, { a: undefined, b: 2 })).toEqual({ a: 1, b: 2 })
+    expect(deepMerge<Record<string, unknown>>({ a: 1 }, { a: undefined, b: 2 })).toEqual({
+      a: 1,
+      b: 2,
+    })
   })
 })
 
 describe('useQuery retry flags', () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <RequestProvider client={createClient({ baseURL: 'https://api.test' })}>{children}</RequestProvider>
+    <RequestProvider client={createClient({ baseURL: 'https://api.test' })}>
+      {children}
+    </RequestProvider>
   )
 
   it('does not retry with retry: false', async () => {

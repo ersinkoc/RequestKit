@@ -4,7 +4,12 @@ import { abortReasonMessage, createCancelError, isCancelError } from '../../../s
 import { prepareRequest } from '../../../src/core/request'
 import type { InternalRequestConfig } from '../../../src/types'
 
-const config = { url: '/x', baseURL: 'https://api.example', method: 'GET', headers: new Headers() } as InternalRequestConfig
+const config = {
+  url: '/x',
+  baseURL: 'https://api.example',
+  method: 'GET',
+  headers: new Headers(),
+} as InternalRequestConfig
 
 describe('linkSignals', () => {
   it('returns undefined without signals and the signal itself for one', () => {
@@ -42,7 +47,9 @@ describe('cancel errors', () => {
   it('derives a readable message from the abort reason', () => {
     expect(abortReasonMessage('left')).toBe('left')
     expect(abortReasonMessage({ message: 'Operation canceled' })).toBe('Operation canceled')
-    expect(abortReasonMessage(new DOMException('This operation was aborted', 'AbortError'))).toBe('Request canceled')
+    expect(abortReasonMessage(new DOMException('This operation was aborted', 'AbortError'))).toBe(
+      'Request canceled'
+    )
     expect(abortReasonMessage(undefined)).toBe('Request canceled')
     expect(abortReasonMessage({ message: 42 })).toBe('Request canceled')
   })
@@ -68,9 +75,16 @@ describe('prepareRequest', () => {
   })
 
   it('rejects absolute URLs when allowAbsoluteUrls is false', () => {
-    expect(() => prepareRequest({ ...config, url: 'https://other.example/x', allowAbsoluteUrls: false }))
-      .toThrow(/not allowed/)
-    expect(() => prepareRequest({ ...config, url: '//other.example/x', baseURL: 'https://api.example', allowAbsoluteUrls: false }))
-      .toThrow(/not allowed/)
+    expect(() =>
+      prepareRequest({ ...config, url: 'https://other.example/x', allowAbsoluteUrls: false })
+    ).toThrow(/not allowed/)
+    expect(() =>
+      prepareRequest({
+        ...config,
+        url: '//other.example/x',
+        baseURL: 'https://api.example',
+        allowAbsoluteUrls: false,
+      })
+    ).toThrow(/not allowed/)
   })
 })

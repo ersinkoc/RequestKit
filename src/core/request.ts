@@ -63,10 +63,7 @@ export function buildFullURL(config: InternalRequestConfig): string {
 
   // Add query params
   if (config.params) {
-    const serializedParams = applyParamsSerializer(
-      config.params,
-      config.paramsSerializer
-    )
+    const serializedParams = applyParamsSerializer(config.params, config.paramsSerializer)
     url = buildURL(url, serializedParams)
   }
 
@@ -121,10 +118,7 @@ export function mergeConfig(
   const merged = deepMerge<ClientConfig>(DEFAULT_CONFIG, defaults, options)
 
   // Merge headers specially
-  const headers = mergeHeaders(
-    defaults.headers,
-    options.headers
-  )
+  const headers = mergeHeaders(defaults.headers, options.headers)
 
   // Build internal config
   const config: InternalRequestConfig = {
@@ -218,6 +212,9 @@ export function prepareRequest(config: InternalRequestConfig): Request {
 /**
  * Execute the prepared request with the selected transport.
  */
-export async function executeFetch(request: Request, transport?: RequestTransport): Promise<Response> {
+export async function executeFetch(
+  request: Request,
+  transport?: RequestTransport
+): Promise<Response> {
   return transport ? transport(request) : fetch(request)
 }

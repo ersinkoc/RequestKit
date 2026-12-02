@@ -38,7 +38,11 @@ export async function applyRequestInterceptors(
           // If rejected returns a promise, wait for it
           if (recovered instanceof Promise) {
             const resolvedRecovered: unknown = await recovered
-            if (resolvedRecovered && typeof resolvedRecovered === 'object' && 'url' in resolvedRecovered) {
+            if (
+              resolvedRecovered &&
+              typeof resolvedRecovered === 'object' &&
+              'url' in resolvedRecovered
+            ) {
               currentConfig = resolvedRecovered as InternalRequestConfig
               continue
             }
@@ -59,10 +63,7 @@ export async function applyRequestInterceptors(
 /**
  * Create an error for interceptor failures
  */
-function createInterceptorError(
-  error: unknown,
-  config: InternalRequestConfig
-): RequestError {
+function createInterceptorError(error: unknown, config: InternalRequestConfig): RequestError {
   const message = error instanceof Error ? error.message : 'Request interceptor error'
 
   return createError(message, config, 'ERR_BAD_REQUEST', undefined, undefined, undefined, error)

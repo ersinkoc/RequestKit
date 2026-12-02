@@ -72,7 +72,12 @@ export class RequestErrorImpl extends Error implements RequestError {
 }
 
 function hide(target: object, key: string, value: unknown): void {
-  Object.defineProperty(target, key, { value, writable: true, configurable: true, enumerable: false })
+  Object.defineProperty(target, key, {
+    value,
+    writable: true,
+    configurable: true,
+    enumerable: false,
+  })
 }
 
 /**
@@ -114,7 +119,15 @@ export function createCancelError(
   config: InternalRequestConfig,
   request?: Request
 ): RequestError {
-  return createError(abortReasonMessage(reason), config, 'ERR_CANCELED', request, undefined, undefined, reason)
+  return createError(
+    abortReasonMessage(reason),
+    config,
+    'ERR_CANCELED',
+    request,
+    undefined,
+    undefined,
+    reason
+  )
 }
 
 /**
@@ -127,31 +140,16 @@ export function createNetworkError(
 ): RequestError {
   // Check if it's an abort error
   if (error.name === 'AbortError') {
-    return createError(
-      error.message || 'Request aborted',
-      config,
-      'ERR_CANCELED',
-      request
-    )
+    return createError(error.message || 'Request aborted', config, 'ERR_CANCELED', request)
   }
 
   // Check if it's a timeout error (custom timeout implementation)
   if (error.name === 'TimeoutError' || error.message?.includes('timeout')) {
-    return createError(
-      error.message || 'Request timeout',
-      config,
-      'ERR_TIMEOUT',
-      request
-    )
+    return createError(error.message || 'Request timeout', config, 'ERR_TIMEOUT', request)
   }
 
   // Generic network error
-  return createError(
-    error.message || 'Network error',
-    config,
-    'ERR_NETWORK',
-    request
-  )
+  return createError(error.message || 'Network error', config, 'ERR_NETWORK', request)
 }
 
 /**
@@ -193,9 +191,7 @@ export async function createResponseError(
 export function isRequestError(error: unknown): error is RequestError {
   return (
     error instanceof RequestErrorImpl ||
-    (error instanceof Error &&
-      error.name === 'RequestError' &&
-      'config' in error)
+    (error instanceof Error && error.name === 'RequestError' && 'config' in error)
   )
 }
 

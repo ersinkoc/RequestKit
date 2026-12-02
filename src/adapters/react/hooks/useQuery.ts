@@ -125,7 +125,7 @@ export function useQuery<T = unknown>(
       abortControllerRef.current = new AbortController()
 
       if (mountedRef.current) {
-        setState(prev => ({
+        setState((prev) => ({
           ...prev,
           loading: !isRefetch && !prev.data,
           isFetching: true,
@@ -173,7 +173,7 @@ export function useQuery<T = unknown>(
         }
 
         if (mountedRef.current) {
-          setState(prev => ({
+          setState((prev) => ({
             ...prev,
             loading: false,
             isFetching: false,
@@ -198,7 +198,7 @@ export function useQuery<T = unknown>(
       void fetchData()
     } else if (!enabled || !resolvedUrl) {
       // Set loading to false when disabled or URL is null
-      setState(prev => ({ ...prev, loading: false }))
+      setState((prev) => ({ ...prev, loading: false }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, resolvedUrl])

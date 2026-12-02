@@ -67,7 +67,10 @@ export async function applyResponseInterceptors(
             handler
           )
         }
-        rethrow(isRequestError(error) ? error : createInterceptorError(error, config, currentResponse), handler)
+        rethrow(
+          isRequestError(error) ? error : createInterceptorError(error, config, currentResponse),
+          handler
+        )
       }
 
       throw isRequestError(error) ? error : createInterceptorError(error, config, currentResponse)
@@ -136,7 +139,11 @@ function createInterceptorError(
   return createError(
     message,
     config,
-    response ? (response.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST') : 'ERR_BAD_REQUEST',
+    response
+      ? response.status >= 500
+        ? 'ERR_BAD_RESPONSE'
+        : 'ERR_BAD_REQUEST'
+      : 'ERR_BAD_REQUEST',
     undefined,
     response,
     undefined,

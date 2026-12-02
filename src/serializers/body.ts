@@ -41,11 +41,7 @@ export function objectToFormData(
         } else if (item instanceof Blob) {
           formData.append(`${fullKey}[${i}]`, item)
         } else if (typeof item === 'object' && item !== null) {
-          objectToFormData(
-            { [i]: item },
-            formData,
-            fullKey
-          )
+          objectToFormData({ [i]: item }, formData, fullKey)
         } else {
           formData.append(`${fullKey}[]`, String(item))
         }
@@ -126,9 +122,10 @@ export function getContentType(body: unknown): string | undefined {
 /**
  * Serialize request body
  */
-export function serializeBody(
-  options: RequestOptions
-): { body: BodyInit | undefined; contentType: string | undefined } {
+export function serializeBody(options: RequestOptions): {
+  body: BodyInit | undefined
+  contentType: string | undefined
+} {
   // Priority: json > form > body
 
   // Handle explicit JSON

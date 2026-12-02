@@ -40,9 +40,5 @@ export interface RequestProviderProps {
  * ```
  */
 export function RequestProvider({ client, children }: RequestProviderProps) {
-  return (
-    <RequestContext.Provider value={client}>
-      {children}
-    </RequestContext.Provider>
-  )
+  return <RequestContext.Provider value={client}>{children}</RequestContext.Provider>
 }

@@ -38,7 +38,10 @@ export function combineURLs(baseURL: string, relativeURL: string): string {
 /**
  * Build URL with query parameters
  */
-export function buildURL(url: string, params?: Record<string, unknown> | URLSearchParams | string): string {
+export function buildURL(
+  url: string,
+  params?: Record<string, unknown> | URLSearchParams | string
+): string {
   if (!params) {
     return url
   }

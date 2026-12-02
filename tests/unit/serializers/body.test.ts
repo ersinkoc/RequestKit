@@ -19,7 +19,9 @@ describe('Body Serializer', () => {
     })
 
     it('should return urlencoded for URLSearchParams', () => {
-      expect(getContentType(new URLSearchParams())).toBe('application/x-www-form-urlencoded;charset=UTF-8')
+      expect(getContentType(new URLSearchParams())).toBe(
+        'application/x-www-form-urlencoded;charset=UTF-8'
+      )
     })
 
     it('should return octet-stream for ArrayBuffer', () => {

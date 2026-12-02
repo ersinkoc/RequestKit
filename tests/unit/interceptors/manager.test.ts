@@ -1,9 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { InterceptorHandler } from '../../../src/types'
-import {
-  InterceptorManagerImpl,
-  createInterceptorManager,
-} from '../../../src/interceptors/manager'
+import { InterceptorManagerImpl, createInterceptorManager } from '../../../src/interceptors/manager'
 
 describe('Interceptor Manager', () => {
   describe('InterceptorManagerImpl', () => {
@@ -81,7 +78,9 @@ describe('Interceptor Manager', () => {
     it('should store both fulfilled and rejected handlers', () => {
       const manager = new InterceptorManagerImpl<string>()
       const fulfilled = (v: string) => v
-      const rejected = (e: Error) => { throw e }
+      const rejected = (e: Error) => {
+        throw e
+      }
 
       manager.use(fulfilled, rejected)
 

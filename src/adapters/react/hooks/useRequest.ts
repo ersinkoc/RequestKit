@@ -73,7 +73,7 @@ export function useRequest<T = unknown>(
       abortControllerRef.current = new AbortController()
 
       if (mountedRef.current) {
-        setState(prev => ({ ...prev, loading: true, error: null }))
+        setState((prev) => ({ ...prev, loading: true, error: null }))
       }
 
       try {
@@ -96,7 +96,7 @@ export function useRequest<T = unknown>(
 
         // Don't update state for canceled requests
         if (!isCancelError(error) && mountedRef.current) {
-          setState(prev => ({ ...prev, loading: false, error: requestError }))
+          setState((prev) => ({ ...prev, loading: false, error: requestError }))
         }
 
         onError?.(requestError)

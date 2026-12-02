@@ -114,7 +114,7 @@ describe('Request Core', () => {
       const config: InternalRequestConfig = {
         url: 'https://api.example.com/users',
         method: 'GET',
-        headers: new Headers({ 'Accept': 'application/json' }),
+        headers: new Headers({ Accept: 'application/json' }),
       }
 
       const request = prepareRequest(config)

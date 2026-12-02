@@ -28,7 +28,9 @@ describe('URL Utilities', () => {
   describe('combineURLs', () => {
     it('should combine base URL and relative URL', () => {
       expect(combineURLs('https://api.example.com', '/users')).toBe('https://api.example.com/users')
-      expect(combineURLs('https://api.example.com/', '/users')).toBe('https://api.example.com/users')
+      expect(combineURLs('https://api.example.com/', '/users')).toBe(
+        'https://api.example.com/users'
+      )
       expect(combineURLs('https://api.example.com', 'users')).toBe('https://api.example.com/users')
       expect(combineURLs('https://api.example.com/', 'users')).toBe('https://api.example.com/users')
     })
@@ -42,7 +44,9 @@ describe('URL Utilities', () => {
     })
 
     it('should return relative URL if it is absolute', () => {
-      expect(combineURLs('https://api.example.com', 'https://other.com/users')).toBe('https://other.com/users')
+      expect(combineURLs('https://api.example.com', 'https://other.com/users')).toBe(
+        'https://other.com/users'
+      )
     })
   })
 
@@ -80,7 +84,9 @@ describe('URL Utilities', () => {
     })
 
     it('should handle objects by JSON stringifying', () => {
-      expect(buildURL('/users', { filter: { status: 'active' } })).toBe('/users?filter=%7B%22status%22%3A%22active%22%7D')
+      expect(buildURL('/users', { filter: { status: 'active' } })).toBe(
+        '/users?filter=%7B%22status%22%3A%22active%22%7D'
+      )
     })
 
     it('should preserve hash', () => {

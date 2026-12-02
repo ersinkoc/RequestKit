@@ -31,11 +31,7 @@ export function combineSignals(...signals: (AbortSignal | undefined)[]): AbortSi
       return controller.signal
     }
 
-    signal.addEventListener(
-      'abort',
-      () => controller.abort(signal.reason),
-      { once: true }
-    )
+    signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true })
   }
 
   return controller.signal
@@ -87,16 +83,8 @@ export function linkSignals(...signals: (AbortSignal | undefined)[]): {
 /**
  * Create a timeout error
  */
-export function createTimeoutError(
-  config: InternalRequestConfig,
-  request?: Request
-) {
-  return createError(
-    `Request timeout after ${config.timeout}ms`,
-    config,
-    'ERR_TIMEOUT',
-    request
-  )
+export function createTimeoutError(config: InternalRequestConfig, request?: Request) {
+  return createError(`Request timeout after ${config.timeout}ms`, config, 'ERR_TIMEOUT', request)
 }
 
 /**

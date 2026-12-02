@@ -70,10 +70,15 @@ describe('request transport', () => {
   })
 
   it('does not switch transports after a transport rejects', async () => {
-    const transport = vi.fn(async () => { throw new Error('Transport unavailable') })
+    const transport = vi.fn(async () => {
+      throw new Error('Transport unavailable')
+    })
     const client = createClient({ transport })
 
-    await expect(client.get(origin)).rejects.toMatchObject({ code: 'ERR_NETWORK', message: 'Transport unavailable' })
+    await expect(client.get(origin)).rejects.toMatchObject({
+      code: 'ERR_NETWORK',
+      message: 'Transport unavailable',
+    })
     expect(transport).toHaveBeenCalledTimes(1)
     expect(mockFetch).not.toHaveBeenCalled()
   })
@@ -88,10 +93,14 @@ describe('request transport', () => {
     })
     const client = createClient({ transport, redirect: 'manual' })
 
-    await client.post(origin, { value: 1 }, {
-      onUploadProgress: progress,
-      transformRequest: () => ({ value: 2 }),
-    })
+    await client.post(
+      origin,
+      { value: 1 },
+      {
+        onUploadProgress: progress,
+        transformRequest: () => ({ value: 2 }),
+      }
+    )
     expect(transport).toHaveBeenCalledTimes(1)
     expect(progress).toHaveBeenLastCalledWith({ loaded: 11, total: 11, percent: 100 })
   })

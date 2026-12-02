@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  deepMerge,
-  shallowMerge,
-  deepClone,
-  pick,
-  omit,
-} from '../../../src/utils/merge'
+import { deepMerge, shallowMerge, deepClone, pick, omit } from '../../../src/utils/merge'
 
 describe('Merge Utilities', () => {
   describe('deepMerge', () => {
@@ -116,7 +110,10 @@ describe('Merge Utilities', () => {
     })
 
     it('should clone Map objects', () => {
-      const map = new Map([['a', 1], ['b', 2]])
+      const map = new Map([
+        ['a', 1],
+        ['b', 2],
+      ])
       const cloned = deepClone(map)
 
       expect(cloned.get('a')).toBe(1)

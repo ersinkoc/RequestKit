@@ -1,10 +1,25 @@
 // Type-checks the README examples against the installed package (NodeNext, strict).
-import { CancelToken, createClient, isCancelError, isRequestError, type CancelableRequest, type RequestResponse } from '@oxog/requestkit'
+import {
+  CancelToken,
+  createClient,
+  isCancelError,
+  isRequestError,
+  type CancelableRequest,
+  type RequestResponse,
+} from '@oxog/requestkit'
 import { RequestProvider, useInfiniteQuery, useMutation, useQuery } from '@oxog/requestkit/react'
 
-interface User { id: number; name: string }
-interface CreateUserInput { name: string }
-interface Page { items: string[]; nextCursor?: string }
+interface User {
+  id: number
+  name: string
+}
+interface CreateUserInput {
+  name: string
+}
+interface Page {
+  items: string[]
+  nextCursor?: string
+}
 
 export async function quickStart() {
   const api = createClient({ baseURL: 'https://api.example.com' })
@@ -51,10 +66,13 @@ function UserList() {
     enabled: true,
     onSuccess: (users) => console.log('Fetched:', users),
   })
-  const { mutate, mutateAsync, loading: saving } = useMutation<User, CreateUserInput>(
-    (input) => client.post('/users', input),
-    { onSuccess: (created) => console.log('Created:', created) }
-  )
+  const {
+    mutate,
+    mutateAsync,
+    loading: saving,
+  } = useMutation<User, CreateUserInput>((input) => client.post('/users', input), {
+    onSuccess: (created) => console.log('Created:', created),
+  })
   const pages = useInfiniteQuery<Page>(
     (cursor) => (cursor === undefined ? '/items' : `/items?cursor=${String(cursor)}`),
     { getNextPageParam: (page) => page.nextCursor }
@@ -66,7 +84,7 @@ function UserList() {
 
   return (
     <ul>
-      {data?.map(user => (
+      {data?.map((user) => (
         <li key={user.id}>{user.name}</li>
       ))}
     </ul>
@@ -97,7 +115,8 @@ export function cancellation() {
 }
 
 // Exact type equality (fails to compile when the declared result types drift from the runtime ones).
-type Equal<A, B> = (<X>() => X extends A ? 1 : 2) extends (<X>() => X extends B ? 1 : 2) ? true : false
+type Equal<A, B> =
+  (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false
 
 export async function cancelableRequest() {
   const handle = await client.get<User>('/users/1', { cancelable: true })
@@ -119,7 +138,17 @@ export async function rawResults() {
   const legacyOk: Equal<typeof legacy, RequestResponse<User>> = true
   const both = await client.post<User>('/users', { name: 'Ada' }, { raw: true, cancelable: true })
   const bothOk: Equal<typeof both, CancelableRequest<RequestResponse<User>>> = true
-  return [resOk, fullOk, legacyOk, bothOk, res.status, res.headers.get('x-total-count'), full.data.name, legacy.data.name, both.cancel]
+  return [
+    resOk,
+    fullOk,
+    legacyOk,
+    bothOk,
+    res.status,
+    res.headers.get('x-total-count'),
+    full.data.name,
+    legacy.data.name,
+    both.cancel,
+  ]
 }
 
 export async function progress() {
@@ -131,7 +160,7 @@ export async function progress() {
 }
 
 export async function transport() {
-  const custom = createClient({ transport: request => fetch(request) })
+  const custom = createClient({ transport: (request) => fetch(request) })
   const response = await custom.get<Response>('https://api.example.com/report', {
     redirect: 'manual',
     responseType: 'raw',

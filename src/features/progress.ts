@@ -16,10 +16,7 @@ export function createProgress(loaded: number, total: number): Progress {
  * Track download progress from a Response
  * Returns a new Response with progress tracking
  */
-export function trackDownloadProgress(
-  response: Response,
-  onProgress: ProgressCallback
-): Response {
+export function trackDownloadProgress(response: Response, onProgress: ProgressCallback): Response {
   const contentLength = response.headers.get('content-length')
   const total = contentLength ? parseInt(contentLength, 10) : 0
 
@@ -211,10 +208,7 @@ export function bodyToStream(body: BodyInit): ReadableStream<Uint8Array> | null 
 /**
  * Wrap body with upload progress tracking
  */
-export function wrapBodyWithProgress(
-  body: BodyInit,
-  onProgress: ProgressCallback
-): BodyInit {
+export function wrapBodyWithProgress(body: BodyInit, onProgress: ProgressCallback): BodyInit {
   const size = getBodySize(body)
   const stream = bodyToStream(body)
 

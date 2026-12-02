@@ -16,9 +16,7 @@ function isSafeKey(key: string): boolean {
  * Later sources override earlier ones
  * Arrays are replaced, not merged
  */
-export function deepMerge<T>(
-  ...sources: Array<Partial<T> | undefined>
-): T {
+export function deepMerge<T>(...sources: Array<Partial<T> | undefined>): T {
   const result: Record<string, unknown> = {}
 
   for (const source of sources) {
@@ -32,10 +30,7 @@ export function deepMerge<T>(
 
       if (isPlainObject(sourceValue) && isPlainObject(targetValue)) {
         // Deep merge objects
-        result[key] = deepMerge(
-          targetValue,
-          sourceValue
-        )
+        result[key] = deepMerge(targetValue, sourceValue)
       } else if (sourceValue !== undefined) {
         // Replace value (arrays are replaced, not merged)
         result[key] = isArray(sourceValue) ? [...sourceValue] : sourceValue
@@ -80,7 +75,7 @@ export function deepClone<T>(value: T): T {
   }
 
   if (isArray(value)) {
-    return value.map(item => deepClone(item)) as T
+    return value.map((item) => deepClone(item)) as T
   }
 
   if (value instanceof Date) {
@@ -95,7 +90,7 @@ export function deepClone<T>(value: T): T {
 
   if (value instanceof Set) {
     const result = new Set()
-    value.forEach(v => result.add(deepClone(v)))
+    value.forEach((v) => result.add(deepClone(v)))
     return result as T
   }
 

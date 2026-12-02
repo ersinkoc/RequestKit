@@ -60,7 +60,7 @@ describe('Client Integration', () => {
 
       const client = createClient({
         headers: {
-          'Authorization': 'Bearer token',
+          Authorization: 'Bearer token',
           'X-Custom': 'value',
         },
       })
@@ -252,9 +252,7 @@ describe('Client Integration', () => {
     })
 
     it('should use custom validateStatus', async () => {
-      mockFetch.mockResolvedValueOnce(
-        new Response('{}', { status: 404 })
-      )
+      mockFetch.mockResolvedValueOnce(new Response('{}', { status: 404 }))
 
       const client = createClient({
         validateStatus: (status) => status < 500,
@@ -326,7 +324,7 @@ describe('Client Integration', () => {
       const client = createClient({
         transformResponse: (data) => {
           if (data && typeof data === 'object' && 'result' in data) {
-            return (data).result
+            return data.result
           }
           return data
         },
@@ -493,11 +491,15 @@ describe('Client Integration', () => {
 
       base.interceptors.request.use(
         (config) => config,
-        (error) => { throw error }
+        (error) => {
+          throw error
+        }
       )
       base.interceptors.response.use(
         (response) => response,
-        (error) => { throw error }
+        (error) => {
+          throw error
+        }
       )
 
       const extended = base.extend({})
@@ -513,11 +515,15 @@ describe('Client Integration', () => {
 
       original.interceptors.request.use(
         (config) => config,
-        (error) => { throw error }
+        (error) => {
+          throw error
+        }
       )
       original.interceptors.response.use(
         (response) => response,
-        (error) => { throw error }
+        (error) => {
+          throw error
+        }
       )
 
       const cloned = original.clone()
@@ -602,9 +608,13 @@ describe('Client Integration', () => {
 
       // Try the request - may fail with duplex error in JSDOM but should trigger the code path
       try {
-        await client.post('https://api.example.com/test', { key: 'value' }, {
-          onUploadProgress,
-        })
+        await client.post(
+          'https://api.example.com/test',
+          { key: 'value' },
+          {
+            onUploadProgress,
+          }
+        )
         // If it succeeds, verify fetch was called
         expect(mockFetch).toHaveBeenCalled()
       } catch (error) {
@@ -657,7 +667,10 @@ describe('Client Integration', () => {
 
       const client = createClient()
       // The request function is async, so we need to await to get the cancelable object
-      const result = await client.get('https://api.example.com/test', { cancelable: true }) as { data: Promise<unknown>; cancel: () => void }
+      const result = (await client.get('https://api.example.com/test', { cancelable: true })) as {
+        data: Promise<unknown>
+        cancel: () => void
+      }
 
       // Check that result has cancel and data properties
       expect(result).toHaveProperty('cancel')
@@ -671,19 +684,22 @@ describe('Client Integration', () => {
     it('should cancel request when cancel is called', async () => {
       // Create a mock that returns a pending promise
       let rejectFn: (reason?: unknown) => void
-      mockFetch.mockImplementationOnce(() => new Promise((_, reject) => {
-        rejectFn = reject
-      }))
+      mockFetch.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectFn = reject
+          })
+      )
 
       const client = createClient()
       // Start the request - the async function needs to complete to return the cancelable
       const resultPromise = client.get('https://api.example.com/test', { cancelable: true })
 
       // Wait a tick to let the request start
-      await new Promise(resolve => setTimeout(resolve, 0))
+      await new Promise((resolve) => setTimeout(resolve, 0))
 
       // The cancelable is returned from the async function
-      const cancelable = await resultPromise as { data: Promise<unknown>; cancel: () => void }
+      const cancelable = (await resultPromise) as { data: Promise<unknown>; cancel: () => void }
 
       // Cancel immediately
       cancelable.cancel()
@@ -695,5 +711,4 @@ describe('Client Integration', () => {
       await expect(cancelable.data).rejects.toThrow()
     })
   })
-
 })

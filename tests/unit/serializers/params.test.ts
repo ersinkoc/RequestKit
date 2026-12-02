@@ -37,11 +37,15 @@ describe('Params Serializer', () => {
       })
 
       it('should support brackets format', () => {
-        expect(serializeParams(params, { arrayFormat: 'brackets' })).toBe('tags[]=a&tags[]=b&tags[]=c')
+        expect(serializeParams(params, { arrayFormat: 'brackets' })).toBe(
+          'tags[]=a&tags[]=b&tags[]=c'
+        )
       })
 
       it('should support indices format', () => {
-        expect(serializeParams(params, { arrayFormat: 'indices' })).toBe('tags[0]=a&tags[1]=b&tags[2]=c')
+        expect(serializeParams(params, { arrayFormat: 'indices' })).toBe(
+          'tags[0]=a&tags[1]=b&tags[2]=c'
+        )
       })
 
       it('should support comma format', () => {

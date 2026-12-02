@@ -68,9 +68,9 @@ function serializeArray(
 
     case 'comma': {
       // key=a,b,c
-      const nonNullValues = values.filter(v => !isNullOrUndefined(v))
+      const nonNullValues = values.filter((v) => !isNullOrUndefined(v))
       if (nonNullValues.length > 0) {
-        const joined = nonNullValues.map(v => valueToString(v)).join(',')
+        const joined = nonNullValues.map((v) => valueToString(v)).join(',')
         result.push(`${encodedKey}=${encode(joined, shouldEncode)}`)
       }
       break
@@ -127,7 +127,12 @@ export function parseParams(query: string): Record<string, unknown> {
   const get = (key: string): unknown =>
     Object.prototype.hasOwnProperty.call(result, key) ? result[key] : undefined
   const put = (key: string, value: unknown): void => {
-    Object.defineProperty(result, key, { value, writable: true, enumerable: true, configurable: true })
+    Object.defineProperty(result, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    })
   }
 
   if (!query) {
