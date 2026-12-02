@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- README examples are now tested (`tests/readme/`): every code block runs against a fake `fetch` (React examples render in jsdom) and its output is checked, and a drift guard fails when the README changes without the test. All examples compiled and behaved as documented; no README change was needed.
+
 ## [1.4.0] - 2026-12-02
 
 ### Changed
