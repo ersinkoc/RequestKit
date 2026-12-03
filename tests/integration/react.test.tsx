@@ -949,6 +949,65 @@ describe('React Integration', () => {
 
       expect(onSuccess).toHaveBeenCalledWith({ id: 1 }, { name: 'Test' })
     })
+
+    it('does not let a superseded or reset mutation publish its late result', async () => {
+      const settle = new Map<string, (value: string) => void>()
+      const reject = new Map<string, (error: Error) => void>()
+      const mutationFn = (v: string) =>
+        new Promise<string>((res, rej) => {
+          settle.set(v, res)
+          reject.set(v, rej)
+        })
+
+      const { result } = renderHook(() => useMutation<string, string>(mutationFn), {
+        wrapper: createWrapper(),
+      })
+
+      let first!: Promise<string>
+      let second!: Promise<string>
+      act(() => {
+        first = result.current.mutateAsync('a')
+      })
+      act(() => {
+        second = result.current.mutateAsync('b')
+      })
+      await act(async () => {
+        settle.get('b')!('B')
+        await second
+      })
+      await act(async () => {
+        settle.get('a')!('A')
+        await first
+      })
+      expect(result.current.data).toBe('B')
+
+      let failed!: Promise<string>
+      act(() => {
+        failed = result.current.mutateAsync('c')
+      })
+      act(() => {
+        result.current.reset()
+      })
+      await act(async () => {
+        reject.get('c')!(new Error('late'))
+        await failed.catch(() => undefined)
+      })
+      expect(result.current.error).toBeNull()
+
+      let late!: Promise<string>
+      act(() => {
+        late = result.current.mutateAsync('d')
+      })
+      act(() => {
+        result.current.reset()
+      })
+      await act(async () => {
+        settle.get('d')!('D')
+        await late
+      })
+      expect(result.current.data).toBeUndefined()
+      expect(result.current.loading).toBe(false)
+    })
   })
 
   describe('useRequest extended', () => {

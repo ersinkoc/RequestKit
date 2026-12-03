@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `parseHeaders()` silently dropped a header named `__proto__` (a valid HTTP header name): the assignment hit the prototype setter. It is now kept as an own property, as `parseParams()` already does for query keys.
+- `useMutation`: a mutation that was superseded by a newer `mutate()`/`mutateAsync()` call, or cancelled by `reset()`, could still write its late result or error into the hook state (the abort never reaches `mutationFn`), overwriting the newer mutation's data or bringing back data after `reset()`. Only the current mutation now updates state; callbacks and the returned promise are unchanged.
 
 ## [1.4.1] - 2026-12-02
 

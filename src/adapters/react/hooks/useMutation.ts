@@ -83,7 +83,11 @@ export function useMutation<T = unknown, V = void>(
     async (variables: V): Promise<T> => {
       // Abort previous request
       abortControllerRef.current?.abort()
-      abortControllerRef.current = new AbortController()
+      const controller = new AbortController()
+      abortControllerRef.current = controller
+      // mutationFn never sees the signal, so a superseded or reset mutation
+      // can still settle; only the current one may publish state.
+      const isCurrent = () => mountedRef.current && !controller.signal.aborted
 
       if (mountedRef.current) {
         setState((prev) => ({ ...prev, loading: true, error: null }))
@@ -92,7 +96,7 @@ export function useMutation<T = unknown, V = void>(
       try {
         const data = await mutationFn(variables)
 
-        if (mountedRef.current) {
+        if (isCurrent()) {
           setState({ data, loading: false, error: null })
         }
 
@@ -104,7 +108,7 @@ export function useMutation<T = unknown, V = void>(
         const requestError = error as RequestError
 
         // Don't update state for canceled requests
-        if (!isCancelError(error) && mountedRef.current) {
+        if (!isCancelError(error) && isCurrent()) {
           setState((prev) => ({ ...prev, loading: false, error: requestError }))
         }
 
