@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-03
+
 ### Fixed
 
 - `parseHeaders()` silently dropped a header named `__proto__` (a valid HTTP header name): the assignment hit the prototype setter. It is now kept as an own property, as `parseParams()` already does for query keys.
