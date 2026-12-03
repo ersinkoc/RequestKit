@@ -73,7 +73,13 @@ export function parseHeaders(headers: Headers): Record<string, string> {
   const result: Record<string, string> = {}
 
   headers.forEach((value, key) => {
-    result[key] = value
+    // defineProperty: a `__proto__` header is kept as data instead of hitting the prototype setter
+    Object.defineProperty(result, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    })
   })
 
   return result

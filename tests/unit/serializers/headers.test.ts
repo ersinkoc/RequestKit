@@ -109,6 +109,19 @@ describe('Headers Utilities', () => {
         accept: 'text/plain',
       })
     })
+
+    it('keeps a __proto__ header as an own property', () => {
+      const parsed = parseHeaders(
+        new Headers([
+          ['__proto__', 'x'],
+          ['a', '1'],
+        ])
+      )
+
+      expect(Object.keys(parsed)).toEqual(['__proto__', 'a'])
+      expect(Object.getPrototypeOf(parsed)).toBe(Object.prototype)
+      expect(Object.getOwnPropertyDescriptor(parsed, '__proto__')?.value).toBe('x')
+    })
   })
 
   describe('setHeaderIfMissing', () => {
