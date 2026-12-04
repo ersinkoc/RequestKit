@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-04
+
 ### Fixed
 
 - `useQuery({ refetchInterval })` with `Infinity` or a value above 2147483647 ms (about 24.8 days) refetched every millisecond, because timers run such delays at once. `Infinity` now means no polling (as `timeout: Infinity` means no timeout), and longer intervals are capped at the timer maximum.
