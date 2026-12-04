@@ -3,11 +3,23 @@
  * Each block reproduces a bug (or axios-incompatible behaviour) that existed in 1.3.0 or 1.3.1.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { createClient } from '../../src/index.js'
+import { createClient, delay } from '../../src/index.js'
 
 describe('regressions (1.3.0)', () => {
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  describe('delay() above the timer maximum', () => {
+    for (const ms of [Infinity, 2 ** 31]) {
+      it(`delay(${ms}) does not resolve at once`, async () => {
+        vi.useFakeTimers()
+        let resolved = false
+        void delay(ms).then(() => (resolved = true))
+        await vi.advanceTimersByTimeAsync(10)
+        expect(resolved).toBe(false)
+      })
+    }
   })
 
   describe('timeout above the timer maximum', () => {

@@ -2,11 +2,14 @@
  * Async delay utilities
  */
 
+/** Longest delay timers honour; longer ones (and Infinity) would fire at once. */
+export const MAX_TIMER_DELAY = 2 ** 31 - 1
+
 /**
  * Create a promise that resolves after specified milliseconds
  */
 export function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+  return new Promise((resolve) => setTimeout(resolve, Math.min(ms, MAX_TIMER_DELAY)))
 }
 
 /**

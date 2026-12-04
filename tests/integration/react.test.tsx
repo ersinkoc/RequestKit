@@ -854,6 +854,28 @@ describe('React Integration', () => {
       )
     })
 
+    it('does not poll every millisecond for refetchInterval Infinity or above 2^31-1 ms', async () => {
+      vi.useFakeTimers()
+      try {
+        mockFetch.mockImplementation(() =>
+          Promise.resolve(new Response('{}', { headers: { 'Content-Type': 'application/json' } }))
+        )
+        for (const refetchInterval of [Infinity, 2 ** 31]) {
+          mockFetch.mockClear()
+          const { unmount } = renderHook(() => useQuery('/test', { refetchInterval }), {
+            wrapper: createWrapper(),
+          })
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(100)
+          })
+          expect(mockFetch).toHaveBeenCalledTimes(1)
+          unmount()
+        }
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('should not refetch on focus when not stale', async () => {
       mockFetch.mockResolvedValue(
         new Response(JSON.stringify({ id: 1 }), {

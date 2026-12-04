@@ -12,6 +12,7 @@ import type {
 } from '../../../types.js'
 import { isCancelError } from '../../../core/error.js'
 import { useClient } from './useClient.js'
+import { MAX_TIMER_DELAY } from '../../../utils/delay.js'
 
 /**
  * Hook for data fetching with automatic execution
@@ -237,13 +238,18 @@ export function useQuery<T = unknown>(
 
   // Polling
   useEffect(() => {
-    if (!refetchInterval || refetchInterval <= 0 || !enabled) {
+    // Infinity means no polling; longer finite intervals are capped at the timer
+    // maximum (setInterval would otherwise run them every millisecond).
+    if (!refetchInterval || refetchInterval <= 0 || refetchInterval === Infinity || !enabled) {
       return
     }
 
-    const intervalId = setInterval(() => {
-      void fetchData(true)
-    }, refetchInterval)
+    const intervalId = setInterval(
+      () => {
+        void fetchData(true)
+      },
+      Math.min(refetchInterval, MAX_TIMER_DELAY)
+    )
 
     return () => clearInterval(intervalId)
   }, [refetchInterval, enabled, fetchData])
