@@ -648,6 +648,36 @@ describe('progress', () => {
     expect(events[0]).toBe(0)
     expect(events.at(-1)).toBe(100)
   })
+
+  it('rejects with an onUploadProgress error raised while fetch streams the body, once', async () => {
+    const api = createClient({ baseURL: a.origin })
+    const error = new Error('progress callback failed')
+    let calls = 0
+    const { error: caught } = await settle(
+      api.put('/echo', 'x'.repeat(5000), {
+        retry: { limit: 2, delay: 1 },
+        onUploadProgress: () => {
+          // The first call happens before fetch starts; fail while it reads the body
+          if (++calls > 1) throw error
+        },
+      })
+    )
+    expect(caught).toBe(error)
+    expect(calls).toBe(2)
+  })
+})
+
+describe('callback errors', () => {
+  it('an async onResponse hook that rejects: same error, sent once', async () => {
+    const error = new Error('hook failed')
+    const api = createClient({
+      baseURL: a.origin,
+      onResponse: () => Promise.reject(error),
+    })
+    const { error: caught } = await settle(api.get('/503', { retry: { limit: 2, delay: 1 } }))
+    expect(caught).toBe(error)
+    expect(a.hits.get('/503')).toBe(1)
+  })
 })
 
 describe('config merging', () => {

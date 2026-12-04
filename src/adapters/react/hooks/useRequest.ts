@@ -12,6 +12,7 @@ import type {
 } from '../../../types.js'
 import { isCancelError } from '../../../core/error.js'
 import { useClient } from './useClient.js'
+import { runCallbacks } from '../callbacks.js'
 
 /**
  * Hook for manual request execution
@@ -66,8 +67,9 @@ export function useRequest<T = unknown>(
     }
   }, [])
 
-  const execute = useCallback(
-    async (executeOptions?: RequestOptions): Promise<T> => {
+  // `background`: nobody awaits the call, so callback errors are reported
+  const run = useCallback(
+    async (executeOptions: RequestOptions | undefined, background: boolean): Promise<T> => {
       // Abort previous request
       abortControllerRef.current?.abort()
       abortControllerRef.current = new AbortController()
@@ -76,6 +78,7 @@ export function useRequest<T = unknown>(
         setState((prev) => ({ ...prev, loading: true, error: null }))
       }
 
+      let data: T
       try {
         const mergedOptions: RequestOptions = {
           ...requestOptions,
@@ -83,14 +86,7 @@ export function useRequest<T = unknown>(
           signal: abortControllerRef.current.signal,
         }
 
-        const data = await client.request<T>(url, mergedOptions)
-
-        if (mountedRef.current) {
-          setState({ data, loading: false, error: null })
-        }
-
-        onSuccess?.(data)
-        return data
+        data = await client.request<T>(url, mergedOptions)
       } catch (error) {
         const requestError = error as RequestError
 
@@ -99,11 +95,24 @@ export function useRequest<T = unknown>(
           setState((prev) => ({ ...prev, loading: false, error: requestError }))
         }
 
-        onError?.(requestError)
+        runCallbacks(background, () => onError?.(requestError))
         throw requestError
       }
+
+      if (mountedRef.current) {
+        setState({ data, loading: false, error: null })
+      }
+
+      // A throwing onSuccess does not turn the request into a failure
+      runCallbacks(background, () => onSuccess?.(data))
+      return data
     },
     [client, url, requestOptions, onSuccess, onError]
+  )
+
+  const execute = useCallback(
+    (executeOptions?: RequestOptions): Promise<T> => run(executeOptions, false),
+    [run]
   )
 
   const reset = useCallback(() => {
@@ -114,8 +123,8 @@ export function useRequest<T = unknown>(
   // Auto-execute on mount if not manual
   useEffect(() => {
     if (!manual) {
-      execute().catch(() => {
-        // Error already handled in execute
+      run(undefined, true).catch(() => {
+        // The request error is already in state and was passed to onError
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

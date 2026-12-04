@@ -4,6 +4,7 @@
 
 import type { ResponseType, InternalRequestConfig, RequestResponse, TransformFn } from '../types.js'
 import { isFunction, isArray } from '../utils/is.js'
+import { guardCallback } from './callback.js'
 
 /**
  * Parse response based on response type
@@ -70,7 +71,7 @@ export function applyTransform(
 
   for (const transform of transformArray) {
     if (isFunction(transform)) {
-      result = transform(result, headers)
+      result = guardCallback(transform)(result, headers)
     }
   }
 

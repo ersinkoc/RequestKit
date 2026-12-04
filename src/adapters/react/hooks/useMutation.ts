@@ -7,6 +7,7 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import type { RequestError, UseMutationOptions, UseMutationResult } from '../../../types.js'
 import { isCancelError } from '../../../core/error.js'
 import { useClient } from './useClient.js'
+import { runCallbacks } from '../callbacks.js'
 
 /**
  * Hook for mutations (POST, PUT, PATCH, DELETE)
@@ -79,8 +80,9 @@ export function useMutation<T = unknown, V = void>(
     }
   }, [])
 
-  const mutateAsync = useCallback(
-    async (variables: V): Promise<T> => {
+  // `background`: nobody awaits the call, so callback errors are reported
+  const run = useCallback(
+    async (variables: V, background: boolean): Promise<T> => {
       // Abort previous request
       abortControllerRef.current?.abort()
       const controller = new AbortController()
@@ -93,17 +95,9 @@ export function useMutation<T = unknown, V = void>(
         setState((prev) => ({ ...prev, loading: true, error: null }))
       }
 
+      let data: T
       try {
-        const data = await mutationFn(variables)
-
-        if (isCurrent()) {
-          setState({ data, loading: false, error: null })
-        }
-
-        onSuccess?.(data, variables)
-        onSettled?.(data, null, variables)
-
-        return data
+        data = await mutationFn(variables)
       } catch (error) {
         const requestError = error as RequestError
 
@@ -112,22 +106,40 @@ export function useMutation<T = unknown, V = void>(
           setState((prev) => ({ ...prev, loading: false, error: requestError }))
         }
 
-        onError?.(requestError, variables)
-        onSettled?.(undefined, requestError, variables)
+        runCallbacks(
+          background,
+          () => onError?.(requestError, variables),
+          () => onSettled?.(undefined, requestError, variables)
+        )
 
         throw requestError
       }
+
+      if (isCurrent()) {
+        setState({ data, loading: false, error: null })
+      }
+
+      // A throwing onSuccess does not turn the mutation into a failure
+      runCallbacks(
+        background,
+        () => onSuccess?.(data, variables),
+        () => onSettled?.(data, null, variables)
+      )
+
+      return data
     },
     [mutationFn, onSuccess, onError, onSettled]
   )
 
+  const mutateAsync = useCallback((variables: V): Promise<T> => run(variables, false), [run])
+
   const mutate = useCallback(
     (variables: V): void => {
-      mutateAsync(variables).catch(() => {
-        // Error already handled in mutateAsync
+      run(variables, true).catch(() => {
+        // The error is already in state and was passed to onError and onSettled
       })
     },
-    [mutateAsync]
+    [run]
   )
 
   const reset = useCallback(() => {

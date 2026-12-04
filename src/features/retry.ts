@@ -5,6 +5,7 @@
 import type { RetryConfig, HttpMethod, InternalRequestConfig, RequestError } from '../types.js'
 import { abortableDelay } from '../utils/delay.js'
 import { isCancelError, createCancelError } from '../core/error.js'
+import { isCallbackError } from '../core/callback.js'
 
 /** Normalized retry configuration used internally */
 export type NormalizedRetryConfig = Required<Omit<RetryConfig, 'retryOn'>>
@@ -163,8 +164,9 @@ export async function withRetry<T>(
 
       attempt++
 
-      // Check if we should retry
+      // Check if we should retry; a callback's own error is not a request failure
       if (
+        isCallbackError(error) ||
         signal?.aborted ||
         !shouldRetry(requestError, attempt, config, requestConfig.method) ||
         (options.canRetry && !options.canRetry())

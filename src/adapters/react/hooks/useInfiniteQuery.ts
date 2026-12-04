@@ -12,6 +12,7 @@ import type {
 } from '../../../types.js'
 import { isCancelError } from '../../../core/error.js'
 import { useClient } from './useClient.js'
+import { runCallbacks } from '../callbacks.js'
 
 /**
  * Hook for infinite/paginated queries
@@ -126,8 +127,14 @@ export function useInfiniteQuery<T = unknown>(
     }
   }, [])
 
+  // `background`: nobody awaits the call (initial load), so callback errors
+  // are reported instead of rejecting
   const fetchPage = useCallback(
-    async (pageParam: unknown, direction: 'next' | 'previous' | 'initial'): Promise<void> => {
+    async (
+      pageParam: unknown,
+      direction: 'next' | 'previous' | 'initial',
+      background = false
+    ): Promise<void> => {
       // Abort previous request
       abortControllerRef.current?.abort()
       abortControllerRef.current = new AbortController()
@@ -142,39 +149,13 @@ export function useInfiniteQuery<T = unknown>(
         }))
       }
 
+      let data: T
       try {
         const url = getUrl(pageParam)
-        const data = await client.get<T>(url, {
+        data = await client.get<T>(url, {
           ...requestOptions,
           signal: abortControllerRef.current.signal,
         })
-
-        if (mountedRef.current) {
-          setState((prev) => {
-            let newPages: T[]
-
-            if (direction === 'initial') {
-              newPages = [data]
-            } else if (direction === 'next') {
-              newPages = [...prev.pages, data]
-            } else {
-              newPages = [data, ...prev.pages]
-            }
-
-            return {
-              pages: newPages,
-              loading: false,
-              error: null,
-              isFetchingNextPage: false,
-              isFetchingPreviousPage: false,
-              dataUpdatedAt: Date.now(),
-            }
-          })
-        }
-
-        if (direction === 'initial') {
-          onSuccess?.([data])
-        }
       } catch (error) {
         const requestError = error as RequestError
 
@@ -193,7 +174,36 @@ export function useInfiniteQuery<T = unknown>(
           }))
         }
 
-        onError?.(requestError)
+        runCallbacks(background, () => onError?.(requestError))
+        return
+      }
+
+      if (mountedRef.current) {
+        setState((prev) => {
+          let newPages: T[]
+
+          if (direction === 'initial') {
+            newPages = [data]
+          } else if (direction === 'next') {
+            newPages = [...prev.pages, data]
+          } else {
+            newPages = [data, ...prev.pages]
+          }
+
+          return {
+            pages: newPages,
+            loading: false,
+            error: null,
+            isFetchingNextPage: false,
+            isFetchingPreviousPage: false,
+            dataUpdatedAt: Date.now(),
+          }
+        })
+      }
+
+      // A throwing onSuccess is not a failed fetch: no error state
+      if (direction === 'initial') {
+        runCallbacks(background, () => onSuccess?.([data]))
       }
     },
     [client, getUrl, requestOptions, onSuccess, onError]
@@ -221,7 +231,7 @@ export function useInfiniteQuery<T = unknown>(
   // Initial fetch
   useEffect(() => {
     if (enabled) {
-      void fetchPage(undefined, 'initial')
+      void fetchPage(undefined, 'initial', true)
     } else {
       setState((prev) => ({ ...prev, loading: false }))
     }

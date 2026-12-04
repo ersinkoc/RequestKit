@@ -25,6 +25,7 @@ import {
   createResponseError,
   isRequestError,
 } from './error.js'
+import { guardCallback, isCallbackError } from './callback.js'
 import { isTimeoutAbortError, linkSignals } from '../features/timeout.js'
 import { withRetry } from '../features/retry.js'
 import { trackDownloadProgress } from '../features/progress.js'
@@ -145,19 +146,22 @@ export function createClient(config: ClientConfig = {}): RequestClient {
 
           // Handle download progress
           if (attemptConfig.onDownloadProgress) {
-            response = trackDownloadProgress(response, attemptConfig.onDownloadProgress)
+            response = trackDownloadProgress(
+              response,
+              guardCallback(attemptConfig.onDownloadProgress)
+            )
           }
 
           // Apply onResponse hook from config
           if (defaults.onResponse) {
-            const result = defaults.onResponse(response)
+            const result = guardCallback(defaults.onResponse)(response)
             response = result instanceof Promise ? await result : result
           }
 
           // Validate status first: like axios, a failed status goes to the
           // error handlers only, success handlers see accepted responses.
           const validateStatus = attemptConfig.validateStatus ?? DEFAULT_CONFIG.validateStatus
-          if (!isSuccessStatus(response.status, validateStatus)) {
+          if (!isSuccessStatus(response.status, validateStatus && guardCallback(validateStatus))) {
             throw await createResponseError(response, attemptConfig, fetchRequest)
           }
 
@@ -167,6 +171,16 @@ export function createClient(config: ClientConfig = {}): RequestClient {
           // Process response (body is read while the timeout still applies)
           return await processResponse<T>(response, attemptConfig, fetchRequest)
         } catch (caught) {
+          // A callback's own error rejects the request unchanged (see callback.ts);
+          // fetch reports one thrown while sending a streamed body as the cause.
+          if (isCallbackError(caught)) {
+            throw caught
+          }
+          const cause = (caught as { cause?: unknown } | null)?.cause
+          if (isCallbackError(cause)) {
+            throw cause
+          }
+
           let error: RequestError
           if (isRequestError(caught)) {
             error = caught
@@ -192,7 +206,9 @@ export function createClient(config: ClientConfig = {}): RequestClient {
             }
           }
 
-          defaults.onError?.(error)
+          if (defaults.onError) {
+            guardCallback(defaults.onError)(error)
+          }
 
           // Error interceptors may recover with a Response or replace the error
           const recovered = await applyErrorInterceptors(error, responseInterceptors, attemptConfig)

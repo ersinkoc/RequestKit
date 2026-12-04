@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `useQuery`: an `onSuccess` that throws made the hook retry a request that had succeeded, and each successful retry reset the retry counter, so the query refetched about once a second forever. In `useRequest`, `useMutation` and `useInfiniteQuery` the same error turned the hook into an error state, called `onError` (and `onSettled` as a failure) and was then dropped. A throwing callback no longer changes the hook state or triggers a retry: an awaited call (`execute`, `mutateAsync`, `refetch`, `fetchNextPage`, `fetchPreviousPage`) rejects with the error, and on mount, polling or `mutate()` it is logged with `console.error` (`[@oxog/requestkit]` prefix) instead of being swallowed or left as an unhandled rejection; the same goes for a throwing `onError` or `onSettled`. `onSettled` still runs when `onSuccess` or `onError` throws.
+- An error thrown by a client callback during a request (`onResponse`, `validateStatus`, `transformRequest`, `transformResponse`, `onUploadProgress`, `onDownloadProgress`, `paramsSerializer.encode`) was reported as a network error (`ERR_NETWORK`, original error lost) and retried; a throwing `onError` hook also caused retries. The request now rejects with the callback's own error, without retrying and without passing it to the `onError` hook or error interceptors. Interceptor errors are unchanged.
+
 ## [1.4.3] - 2026-12-04
 
 ### Fixed

@@ -4,6 +4,7 @@
 
 import type { ParamsSerializer } from '../types.js'
 import { isArray, isDate, isPlainObject, isNullOrUndefined } from '../utils/is.js'
+import { guardCallback } from '../core/callback.js'
 
 export type ArrayFormat = 'indices' | 'brackets' | 'repeat' | 'comma'
 
@@ -203,7 +204,7 @@ export function applyParamsSerializer(
   }
 
   if (serializer?.encode) {
-    return serializer.encode(params)
+    return guardCallback(serializer.encode)(params)
   }
 
   return serializeParams(params, {

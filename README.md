@@ -177,6 +177,8 @@ try {
 }
 ```
 
+Errors thrown by your callbacks are not request failures. A client callback (`onRequest`, `onResponse`, `onError`, transforms, `validateStatus`, progress and retry callbacks, `paramsSerializer.encode`) rejects the request with your error unchanged, and the request is not retried; interceptors are the exception described under Interceptors. In the React hooks, a throwing `onSuccess` keeps the data and sets no error. An error from `onSuccess`, `onError` or `onSettled` rejects the call you await (`execute`, `mutateAsync`, `refetch`, `fetchNextPage`, ...); when nothing awaits it (on mount, polling, `mutate`), it is logged with `console.error`.
+
 ## Request Cancellation
 
 ```typescript

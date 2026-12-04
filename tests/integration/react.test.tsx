@@ -1032,6 +1032,129 @@ describe('React Integration', () => {
     })
   })
 
+  describe('errors thrown by hook callbacks', () => {
+    const json = () => new Response('{"id":1}', { headers: { 'Content-Type': 'application/json' } })
+    const advance = async (ms: number) => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms)
+      })
+    }
+
+    it('a throwing onSuccess is not a failed request; background errors go to console.error', async () => {
+      vi.useFakeTimers()
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        mockFetch.mockImplementation(async () => json())
+        const error = new Error('onSuccess failed')
+        const onError = vi.fn()
+        const fail = () => {
+          throw error
+        }
+        const wrapper = createWrapper()
+
+        // useQuery used to retry, and every successful retry reset the counter:
+        // one request per second, forever.
+        const query = renderHook(() => useQuery('/q', { retry: 3, onSuccess: fail, onError }), {
+          wrapper,
+        })
+        const request = renderHook(() => useRequest('/r', { onSuccess: fail, onError }), {
+          wrapper,
+        })
+        const infinite = renderHook(
+          () =>
+            useInfiniteQuery(() => '/i', {
+              getNextPageParam: () => undefined,
+              onSuccess: fail,
+              onError,
+            }),
+          { wrapper }
+        )
+        const settled: string[] = []
+        const mutation = renderHook(
+          () =>
+            useMutation(() => Promise.resolve('done'), {
+              onSuccess: fail,
+              onError,
+              onSettled: (_data, err) => settled.push(err ? 'error' : 'success'),
+            }),
+          { wrapper }
+        )
+        act(() => mutation.result.current.mutate(undefined))
+        await advance(60_000)
+
+        expect(mockFetch).toHaveBeenCalledTimes(3)
+        expect(query.result.current.data).toEqual({ id: 1 })
+        expect(query.result.current.error).toBeNull()
+        expect(request.result.current.error).toBeNull()
+        expect(infinite.result.current.error).toBeNull()
+        expect(mutation.result.current.error).toBeNull()
+        expect(mutation.result.current.data).toBe('done')
+        expect(settled).toEqual(['success'])
+        expect(onError).not.toHaveBeenCalled()
+        expect(logged.mock.calls.filter((args) => args.includes(error))).toHaveLength(4)
+
+        // An awaited call rejects with the callback's error instead
+        await act(async () => {
+          await expect(query.result.current.refetch()).rejects.toBe(error)
+          await expect(request.result.current.execute()).rejects.toBe(error)
+          await expect(mutation.result.current.mutateAsync(undefined)).rejects.toBe(error)
+        })
+        expect(query.result.current.error).toBeNull()
+        expect(request.result.current.error).toBeNull()
+        expect(mutation.result.current.error).toBeNull()
+        for (const hook of [query, request, infinite, mutation]) hook.unmount()
+      } finally {
+        logged.mockRestore()
+        vi.useRealTimers()
+      }
+    })
+
+    it('reports a promise rejected by an async onSuccess', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        mockFetch.mockImplementation(async () => json())
+        const error = new Error('async onSuccess failed')
+        const { result } = renderHook(
+          // eslint-disable-next-line @typescript-eslint/no-misused-promises -- an async callback is the case under test
+          () => useRequest('/r', { manual: true, onSuccess: () => Promise.reject(error) }),
+          { wrapper: createWrapper() }
+        )
+        await act(async () => {
+          await expect(result.current.execute()).resolves.toEqual({ id: 1 })
+        })
+        await waitFor(() => {
+          expect(logged).toHaveBeenCalledWith(expect.stringContaining('[@oxog/requestkit]'), error)
+        })
+      } finally {
+        logged.mockRestore()
+      }
+    })
+
+    it('reports a throwing onError when nobody awaits the call', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        mockFetch.mockImplementation(async () => new Response('{}', { status: 404 }))
+        const error = new Error('onError failed')
+        const onError = () => {
+          throw error
+        }
+        const wrapper = createWrapper()
+        renderHook(() => useQuery('/q', { onError }), { wrapper })
+        renderHook(() => useRequest('/r', { onError }), { wrapper })
+        const mutation = renderHook(
+          () => useMutation(() => Promise.reject(new Error('failed')), { onError }),
+          { wrapper }
+        )
+        act(() => mutation.result.current.mutate())
+        await waitFor(() => {
+          expect(logged.mock.calls.filter((args) => args.includes(error))).toHaveLength(3)
+        })
+      } finally {
+        logged.mockRestore()
+      }
+    })
+  })
+
   describe('useRequest extended', () => {
     it('should call onError callback', async () => {
       mockFetch.mockResolvedValueOnce(new Response('Error', { status: 500 }))

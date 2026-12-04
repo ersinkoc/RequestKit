@@ -30,6 +30,7 @@ import { isHeaders } from '../utils/is.js'
 import { createError } from './error.js'
 import { applyParamsSerializer } from '../serializers/params.js'
 import { wrapBodyWithProgress } from '../features/progress.js'
+import { guardCallback } from './callback.js'
 
 /**
  * Default configuration
@@ -87,7 +88,7 @@ export function applyRequestTransform(
 
   for (const transform of transformArray) {
     if (isFunction(transform)) {
-      result = transform(result, headers)
+      result = guardCallback(transform)(result, headers)
     }
   }
 
@@ -188,7 +189,7 @@ export function prepareRequest(config: InternalRequestConfig): Request {
   }
 
   if (body !== undefined && config.onUploadProgress) {
-    body = wrapBodyWithProgress(body, config.onUploadProgress)
+    body = wrapBodyWithProgress(body, guardCallback(config.onUploadProgress))
   }
 
   // Node requires an explicit duplex mode when the prepared body is a stream.

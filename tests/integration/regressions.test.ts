@@ -105,4 +105,65 @@ describe('regressions (1.3.0)', () => {
       expect(calls).toEqual(['inner', 'outer'])
     })
   })
+
+  describe('errors thrown by user callbacks during a request', () => {
+    const retry = { limit: 2, delay: 1 }
+    const failWith = (error: Error) => () => {
+      throw error
+    }
+
+    it('reject unchanged and are not retried', async () => {
+      const cases: Array<[string, (error: Error) => Parameters<typeof createClient>[0], object]> = [
+        ['onError hook', (e) => ({ onError: failWith(e) }), {}],
+        ['onResponse hook', (e) => ({ onResponse: failWith(e) }), {}],
+        ['validateStatus', () => ({}), { validateStatus: 'cb' }],
+        ['transformResponse', () => ({}), { transformResponse: 'cb' }],
+        ['transformRequest', () => ({}), { transformRequest: 'cb' }],
+        ['onDownloadProgress', () => ({}), { onDownloadProgress: 'cb' }],
+        ['paramsSerializer.encode', () => ({}), { params: { q: 1 }, paramsSerializer: 'cb' }],
+      ]
+      for (const [name, clientConfig, options] of cases) {
+        const error = new Error(name)
+        let sent = 0
+        const client = createClient({
+          ...clientConfig(error),
+          // 503 is retryable: only the onError case sees a failed status
+          transport: async () => {
+            sent++
+            return new Response('{}', { status: name === 'onError hook' ? 503 : 200 })
+          },
+        })
+        const resolved = Object.fromEntries(
+          Object.entries(options).map(([k, v]) => [
+            k,
+            v === 'cb'
+              ? k === 'paramsSerializer'
+                ? { encode: failWith(error) }
+                : failWith(error)
+              : v,
+          ])
+        )
+        await expect(
+          client.put('http://example.test/x', { a: 1 }, { retry, ...resolved }),
+          name
+        ).rejects.toBe(error)
+        expect(sent, name).toBeLessThanOrEqual(1)
+      }
+    })
+
+    it('still retries real failures', async () => {
+      let sent = 0
+      const client = createClient({
+        transport: async () => {
+          sent++
+          return new Response('{}', { status: 503 })
+        },
+        onError: () => {},
+      })
+      await expect(client.get('http://example.test/x', { retry })).rejects.toMatchObject({
+        status: 503,
+      })
+      expect(sent).toBe(3)
+    })
+  })
 })

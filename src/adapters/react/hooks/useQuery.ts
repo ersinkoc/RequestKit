@@ -13,6 +13,7 @@ import type {
 import { isCancelError } from '../../../core/error.js'
 import { useClient } from './useClient.js'
 import { MAX_TIMER_DELAY } from '../../../utils/delay.js'
+import { runCallbacks } from '../callbacks.js'
 
 /**
  * Hook for data fetching with automatic execution
@@ -112,8 +113,10 @@ export function useQuery<T = unknown>(
     }
   }, [])
 
+  // `background`: nobody awaits the call (mount, focus, polling, retry timer),
+  // so callback errors are reported instead of rejecting
   const fetchData = useCallback(
-    async (isRefetch = false): Promise<void> => {
+    async (isRefetch = false, background = true): Promise<void> => {
       if (!resolvedUrl || !mountedRef.current) {
         return
       }
@@ -134,24 +137,12 @@ export function useQuery<T = unknown>(
         }))
       }
 
+      let data: T
       try {
-        const data = await client.get<T>(resolvedUrl, {
+        data = await client.get<T>(resolvedUrl, {
           ...requestOptions,
           signal: abortControllerRef.current.signal,
         })
-
-        if (mountedRef.current) {
-          setState({
-            data,
-            loading: false,
-            error: null,
-            isFetching: false,
-            dataUpdatedAt: Date.now(),
-          })
-          retryCountRef.current = 0
-        }
-
-        onSuccess?.(data)
       } catch (error) {
         const requestError = error as RequestError
 
@@ -182,15 +173,30 @@ export function useQuery<T = unknown>(
           }))
         }
 
-        onError?.(requestError)
+        runCallbacks(background, () => onError?.(requestError))
+        return
       }
+
+      if (mountedRef.current) {
+        setState({
+          data,
+          loading: false,
+          error: null,
+          isFetching: false,
+          dataUpdatedAt: Date.now(),
+        })
+        retryCountRef.current = 0
+      }
+
+      // A throwing onSuccess is not a failed fetch: no retry, no error state
+      runCallbacks(background, () => onSuccess?.(data))
     },
     [client, resolvedUrl, requestOptions, retry, onSuccess, onError]
   )
 
   const refetch = useCallback(async (): Promise<void> => {
     retryCountRef.current = 0
-    await fetchData(true)
+    await fetchData(true, false)
   }, [fetchData])
 
   // Initial fetch
